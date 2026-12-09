@@ -19,6 +19,8 @@ const EVENTS = [
   ev('athens', 'trip', '2026-04-15', '2026-04-19'),
   ev('talk', 'community', '2026-04-16'),
   ev('matienzo', 'project', '2026-08-10'),
+  ev('fosdem', 'community', '2026-01-31', '2026-02-01'),
+  ev('fosdem-talk', 'community', '2026-01-31'),
 ];
 const POSTS: PostInput[] = [
   { slug: 'new', title: 'New', date: '2026-09-18', summary: '' },
@@ -41,6 +43,7 @@ describe('classify', () => {
   it('puts a dated item that falls in a block beside it', () => {
     expect(c.points.find((p) => p.slug === 'talk')?.inBlock).toBe('athens');
     expect(c.points.find((p) => p.slug === 'matienzo')?.inBlock).toBeUndefined();
+    expect(c.points.find((p) => p.slug === 'fosdem-talk')?.inBlock).toBe('fosdem');
   });
 });
 

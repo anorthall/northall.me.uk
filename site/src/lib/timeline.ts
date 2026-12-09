@@ -117,7 +117,8 @@ export function classify(events: EventInput[], today: string): Classified {
   const points = events.filter(isPoint).map((e) => ({
     ...e,
     dates: dateLabel(e, false),
-    inBlock: blocks.find((b) => b.start < e.start && (b.end ?? today) >= e.start)?.slug,
+    // Includes a block's first day: a talk on day one of a conference sits beside it.
+    inBlock: blocks.find((b) => b.start <= e.start && (b.end ?? today) >= e.start)?.slug,
   }));
 
   return { columns, blocks, points };
