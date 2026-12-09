@@ -23,6 +23,8 @@ export interface EventInput {
   summary: string;
   short?: string;
   hasPage: boolean;
+  /** Time of day, shown after a single-day event's date. */
+  time?: string;
   /** YouTube video id, for a talk recording. */
   video?: string;
 }
@@ -66,7 +68,8 @@ export const formatDay = (iso: string) => {
 const year = (iso: string) => iso.slice(0, 4);
 
 /** "15 – 19 Apr 2026", "31 Jan – 1 Feb 2026", "2018 – 2023", "2023 – now". */
-export function dateLabel(e: Pick<EventInput, 'start' | 'end' | 'ongoing'>, column: boolean): string {
+export function dateLabel(e: Pick<EventInput, 'start' | 'end' | 'ongoing' | 'time'>, column: boolean): string {
+  if (!e.end && !e.ongoing && e.time) return `${formatDay(e.start)}, ${e.time}`;
   if (column) return `${year(e.start)} – ${e.end ? year(e.end) : 'now'}`;
   if (!e.end) return e.ongoing ? `${formatDay(e.start)} – now` : formatDay(e.start);
   const [a, b] = [formatDay(e.start).split(' '), formatDay(e.end).split(' ')];

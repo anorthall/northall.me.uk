@@ -67,6 +67,7 @@ describe('dateLabel', () => {
     expect(dateLabel({ start: '2026-01-31', end: '2026-02-01', ongoing: false }, false)).toBe('31 Jan – 1 Feb 2026');
     expect(dateLabel({ start: '2018-10-01', end: '2023-05-14', ongoing: false }, true)).toBe('2018 – 2023');
     expect(dateLabel({ start: '2023-02-25', ongoing: true }, true)).toBe('2023 – now');
+    expect(dateLabel({ start: '2026-04-16', ongoing: false, time: '10:30 – 11:00 Athens time' }, false)).toBe('16 Apr 2026, 10:30 – 11:00 Athens time');
   });
 });
 
