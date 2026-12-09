@@ -1,0 +1,92 @@
+---
+import Base from '../layouts/Base.astro';
+import Social from '../components/Social.astro';
+import Timeline from '../components/Timeline.astro';
+import { BREAKPOINTS, layout, type Geometry } from '../lib/timeline';
+import { loadTimeline, TODAY } from '../lib/content';
+
+const { posts, classified, first } = await loadTimeline();
+const geo = Object.fromEntries(BREAKPOINTS.map((bp) => [bp, layout(bp, classified, posts, TODAY, first)])) as Record<'m' | 't' | 'd', Geometry>;
+---
+
+<Base title="Andrew Northall" description="A caver, cyclist and software engineer from the UK.">
+  <div class="page">
+    <Social />
+    <header class="intro">
+      <div class="text">
+        <h1>Andrew Northall</h1>
+        <p class="tag">A caver, cyclist and software engineer from the UK.</p>
+        <p>
+          I write software at <a class="kind-work" href="/events/octopus-electric-vehicles/">Octopus Electric Vehicles</a> in London. I was the founding backend
+          developer at <a class="kind-work" href="/events/glite-tech/">Glite Tech</a>, and before that I spent nearly five years driving trains out of
+          Darlington, writing tools for my fellow drivers between shifts.
+        </p>
+        <p>
+          Outside work, I’m a caver. I log my <span class="kind-trip mark">trips</span> on <a class="kind-project" href="https://caves.app">caves.app</a>,
+          which I built, and I’m putting decades of caving incident reports online with the <a class="kind-community" href="/events/nss/">National Speleological Society</a>.
+        </p>
+        <p>
+          I help organise <a class="kind-community" href="/events/europython-2026/">EuroPython</a>, I’ve spoken at DjangoCon Europe and FOSDEM, and I operate
+          <a href="/radio/">amateur radio</a> from hilltops as 2E0TIE.
+        </p>
+        <ul class="legend" aria-label="Key">
+          <li class="kind-work"><span class="centred">Work</span></li>
+          <li class="kind-trip"><span class="centred">Trips</span></li>
+          <li class="kind-project"><span class="centred">Projects</span></li>
+          <li class="kind-community"><span class="centred">Community</span></li>
+          <li class="post-key"><span class="centred">Posts</span></li>
+        </ul>
+      </div>
+      <div class="photo">
+        <img src="/images/avatar.jpg" alt="Andrew climbing out of a cave entrance, smiling, in a helmet and caving suit" width="260" height="260" />
+      </div>
+    </header>
+    <main>
+      <Timeline classified={classified} posts={posts} geo={geo} today={TODAY} />
+    </main>
+  </div>
+</Base>
+
+<style>
+  .intro {
+    display: flex;
+    flex-wrap: wrap-reverse;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 32px 48px;
+    margin-top: 24px;
+  }
+  .text { flex: 1 1 520px; max-width: 760px; }
+  h1 { font-size: 44px; font-weight: 800; line-height: 1; letter-spacing: -0.02em; margin: 0 0 20px; }
+  .tag { font-size: 19px; font-weight: 600; margin: 0 0 16px; }
+  .text p:not(.tag) { font-size: 17px; line-height: 1.75; margin: 0 0 14px; }
+  .text a, .mark {
+    text-decoration: underline;
+    text-decoration-color: var(--fill, var(--ink));
+    text-decoration-thickness: 3px;
+    text-underline-offset: 5px;
+  }
+  .text a:hover { color: var(--work); }
+
+  .photo { position: relative; width: 160px; height: 160px; flex: none; margin-right: 16px; }
+  .photo::before { content: ''; position: absolute; inset: 16px -16px -16px 16px; background: var(--trip); }
+  .photo img { position: relative; width: 100%; height: 100%; object-fit: cover; display: block; }
+
+  .legend { list-style: none; padding: 0; margin: 22px 0 0; display: flex; flex-wrap: wrap; gap: 8px 24px; font-size: 16px; }
+  .legend li { display: flex; align-items: center; gap: 8px; }
+  .legend li::before { content: ''; width: 16px; height: 16px; background: var(--fill); }
+  .legend .post-key::before { background: var(--ink); }
+
+  @media (min-width: 640px) {
+    h1 { font-size: 64px; }
+    .tag { font-size: 22px; }
+    .photo { width: 200px; height: 200px; }
+  }
+  @media (min-width: 1100px) {
+    .intro { margin-top: 8px; }
+    h1 { font-size: 96px; }
+    .tag { font-size: 24px; }
+    .text p:not(.tag) { font-size: 19px; }
+    .photo { width: 260px; height: 260px; margin-top: 96px; }
+  }
+</style>

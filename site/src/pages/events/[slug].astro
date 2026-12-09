@@ -1,0 +1,73 @@
+---
+import { getCollection, render } from 'astro:content';
+import Base from '../../layouts/Base.astro';
+import { COLUMN_DAYS, dateLabel } from '../../lib/timeline';
+import { loadTimeline, meanwhile, TODAY } from '../../lib/content';
+
+export async function getStaticPaths() {
+  const events = await getCollection('events');
+  return events.map((entry) => ({ params: { slug: entry.id }, props: { entry } }));
+}
+
+const { entry } = Astro.props;
+const { Content } = await render(entry);
+const { events, posts } = await loadTimeline();
+const event = events.find((e) => e.slug === entry.id)!;
+const long = (Date.parse(event.end ?? TODAY) - Date.parse(event.start)) / 86_400_000 > COLUMN_DAYS;
+// Long events show full dates here, not just years.
+const dates = dateLabel(event, false);
+const others = meanwhile(event, events, posts);
+const KIND = { work: 'Work', trip: 'Trip', project: 'Project', community: 'Community' } as const;
+---
+
+<Base title={event.title} description={event.summary}>
+  <div class="page">
+    <nav class="back" aria-label="Site">
+      <a href="/">Andrew Northall</a>
+      <a href="/">Back to the timeline</a>
+    </nav>
+    <article class={`kind-${event.kind}`}>
+      <header>
+        <p class="kind"><span class="centred">{KIND[event.kind]}</span></p>
+        <h1>{event.title}</h1>
+        <p class="dates">{dates}</p>
+        <p class="summary">{event.summary}</p>
+      </header>
+      <div class="body">
+        {event.hasPage && <div class="prose"><Content /></div>}
+        {
+          long && others.length > 0 && (
+            <aside>
+              <h2>Meanwhile</h2>
+              <ul>
+                {others.map((o) => (
+                  <li class={o.kind === 'post' ? 'post' : `kind-${o.kind}`}>
+                    <a href={o.href}>{o.title}</a>
+                  </li>
+                ))}
+              </ul>
+            </aside>
+          )
+        }
+      </div>
+    </article>
+  </div>
+</Base>
+
+<style>
+  header { margin: 48px 0 36px; display: flex; flex-direction: column; gap: 10px; max-width: 760px; }
+  .kind { margin: 0; align-self: flex-start; background: var(--fill); color: var(--on); font-weight: 800; font-size: 14px; padding: 0.3em 10px 0.3em; }
+  h1 { font-size: 40px; font-weight: 800; line-height: 1.05; margin: 0; }
+  .dates { font-weight: 600; font-size: 19px; color: var(--muted); margin: 0; }
+  .summary { font-size: 20px; margin: 0; }
+  .body { display: flex; flex-wrap: wrap; gap: 48px; align-items: flex-start; }
+  .prose { flex: 1 1 480px; border-top: 6px solid var(--fill); padding-top: 24px; }
+  aside { flex: 0 1 280px; }
+  h2 { font-size: 15px; text-transform: uppercase; letter-spacing: 0.08em; margin: 0 0 12px; }
+  ul { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 4px; }
+  li { display: flex; align-items: center; gap: 10px; font-size: 17px; }
+  li::before { content: ''; width: 12px; height: 12px; flex: none; background: var(--fill); }
+  li.post::before { background: var(--ink); }
+  li a { min-height: 36px; display: flex; align-items: center; }
+  @media (min-width: 640px) { h1 { font-size: 56px; } }
+</style>

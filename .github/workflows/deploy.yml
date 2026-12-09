@@ -12,13 +12,28 @@ concurrency:
 jobs:
   deploy:
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: site
     steps:
       - uses: actions/checkout@v7
 
-      - uses: astral-sh/setup-uv@v10.3.3
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: site/pnpm-lock.yaml
+
+      - run: pnpm install --frozen-lockfile
+
+      - run: pnpm test
 
       - name: Build site
-        run: uv run pelican content -s publishconf.py -o output
+        run: pnpm build
 
       - name: Configure SSH
         env:
@@ -36,4 +51,4 @@ jobs:
         run: |
           rsync -az --delete --chmod=D755,F644 \
             -e "ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes" \
-            output/ "staticsites@${DEPLOY_HOST}:/var/vhosts/northall.me.uk/"
+            dist/ "staticsites@${DEPLOY_HOST}:/var/vhosts/northall.me.uk/"
