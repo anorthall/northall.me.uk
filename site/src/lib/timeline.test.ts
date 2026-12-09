@@ -44,6 +44,23 @@ describe('classify', () => {
   });
 });
 
+describe('column tiers', () => {
+  it('steps desktop text down as a segment gets shorter', () => {
+    const g = layout('d', classify(EVENTS, TODAY), POSTS, TODAY, FIRST);
+    for (const s of g.columns.flatMap((col) => col.segments)) {
+      const want = s.h >= 140 ? 'full' : s.h >= 56 ? 'mid' : s.h >= 22 ? 'tiny' : 'none';
+      expect(s.tier).toBe(want);
+    }
+  });
+
+  it('makes room under a dated item for its video', () => {
+    const withVideo = EVENTS.map((e) => (e.slug === 'matienzo' ? { ...e, video: 'C_SlKFOVOHE' } : e));
+    const plain = layout('d', classify(EVENTS, TODAY), POSTS, TODAY, FIRST);
+    const video = layout('d', classify(withVideo, TODAY), POSTS, TODAY, FIRST);
+    expect(video.total - plain.total).toBeGreaterThanOrEqual(225);
+  });
+});
+
 describe('dateLabel', () => {
   it('formats each shape', () => {
     expect(dateLabel({ start: '2026-04-15', end: '2026-04-19', ongoing: false }, false)).toBe('15 – 19 Apr 2026');

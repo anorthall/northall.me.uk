@@ -55,11 +55,11 @@ const eventHref = (slug: string) => `/events/${slug}/`;
       const segs = geo.d.columns.find((x) => x.slug === col.slug)!.segments;
       return segs.map((_, i) => {
         const seg = (g: Geometry) => columnGeo(col.slug)(g).segments[i];
-        const labelled = BREAKPOINTS.filter((bp) => seg(geo[bp])?.label).map((bp) => `label-${bp}`).join(' ');
+        const tiers = BREAKPOINTS.map((bp) => `tier-${bp}-${seg(geo[bp])?.tier ?? 'none'}`).join(' ');
         return (
           <a
             href={eventHref(col.slug)}
-            class:list={['column', `kind-${col.kind}`, labelled]}
+            class:list={['column', `kind-${col.kind}`, tiers]}
             style={vars('x', (g) => columnGeo(col.slug)(g).x) + vars('w', (g) => columnGeo(col.slug)(g).w) + vars('y', (g) => seg(g)?.y) + vars('h', (g) => seg(g)?.h)}
             aria-hidden={i > 0 ? 'true' : undefined}
             tabindex={i > 0 ? -1 : undefined}
@@ -70,6 +70,11 @@ const eventHref = (slug: string) => `/events/${slug}/`;
               <span class="rule" />
               <span class="summary">{col.summary}</span>
             </span>
+            <span class="mid">
+              <strong>{col.title}</strong>
+              <span class="dates">{col.dates}</span>
+            </span>
+            <span class="tiny centred">{col.title}</span>
             <span class="narrow centred">{col.short ?? col.title}</span>
           </a>
         );
@@ -101,12 +106,25 @@ const eventHref = (slug: string) => `/events/${slug}/`;
 
   {
     c.points.map((p) => (
-      <a href={eventHref(p.slug)} class:list={['point', `kind-${p.kind}`]} style={box((g) => byKey(g.points, p.slug))}>
-        <span class="mark" aria-hidden="true" />
-        <strong>{p.title}</strong>
-        <span class="dates">{p.dates}</span>
-        <span class="summary">{p.summary}</span>
-      </a>
+      <div class:list={['point', `kind-${p.kind}`]} style={box((g) => byKey(g.points, p.slug))}>
+        <a href={eventHref(p.slug)}>
+          <span class="mark" aria-hidden="true" />
+          <strong>{p.title}</strong>
+          <span class="dates">{p.dates}</span>
+          <span class="summary">{p.summary}</span>
+        </a>
+        {p.video && (
+          <iframe
+            class="video"
+            src={`https://www.youtube-nocookie.com/embed/${p.video}`}
+            title={`Video: ${p.summary}`}
+            loading="lazy"
+            allow="encrypted-media; picture-in-picture; web-share"
+            referrerpolicy="strict-origin-when-cross-origin"
+            allowfullscreen
+          />
+        )}
+      </div>
     ))
   }
 
@@ -244,12 +262,18 @@ const eventHref = (slug: string) => `/events/${slug}/`;
     align-self: flex-end;
     margin: 0 auto;
   }
-  @media (max-width: 639px) { .column.label-m .narrow { display: block; } }
+  .column .mid { display: none; padding: 10px 10px 0; font-size: 15px; line-height: 1.2; min-width: 0; }
+  .column .mid strong, .column .tiny { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .column .tiny { display: none; align-self: center; padding-inline: 10px; font-size: 13px; font-weight: 800; min-width: 0; }
+  @media (max-width: 639px) { .column.tier-m-narrow .narrow { display: block; } }
   @media (min-width: 640px) and (max-width: 1099px) {
     .column .narrow { font-size: 16px; }
-    .column.label-t .narrow { display: block; }
+    .column.tier-t-narrow .narrow { display: block; }
   }
-  @media (min-width: 1100px) { .column.label-d .wide { display: block; } }
+  @media (min-width: 1100px) {
+    .column.tier-d-full .wide, .column.tier-d-mid .mid { display: block; }
+    .column.tier-d-tiny .tiny { display: block; }
+  }
 
   .block, .point { right: 0; width: auto !important; }
   .block {
@@ -284,6 +308,9 @@ const eventHref = (slug: string) => `/events/${slug}/`;
     background: var(--fill);
   }
   .point strong { font-size: 18px; margin-top: -0.3em; }
+  .point > a { display: block; }
+  .point .video { display: block; border: 0; margin-top: 12px; width: min(400px, 100%); aspect-ratio: 16 / 9; background: var(--ink); }
+  @media (max-width: 639px) { .point .video { width: min(240px, 100%); } }
   .point .dates { color: var(--muted); }
 
   .post { right: 0; width: auto !important; padding: 18px 0; }

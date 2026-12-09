@@ -34,6 +34,8 @@ const events = defineCollection({
       summary: z.string(),
       /** Name for the narrow sideways label on phones, if the title is long. */
       short: z.string().optional(),
+      /** YouTube video id of a talk recording, shown as a player. */
+      video: z.string().regex(/^[\w-]{11}$/, 'use the 11-character YouTube video id').optional(),
     })
     .refine((e) => !(e.end && e.ongoing), 'an event cannot have an end and be ongoing')
     .refine((e) => !e.end || e.end >= e.start, 'end is before start'),

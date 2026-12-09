@@ -33,6 +33,18 @@ const KIND = { work: 'Work', trip: 'Trip', project: 'Project', community: 'Commu
         <p class="dates">{dates}</p>
         <p class="summary">{event.summary}</p>
       </header>
+      {
+        event.video && (
+          <iframe
+            class="video"
+            src={`https://www.youtube-nocookie.com/embed/${event.video}`}
+            title={`Video: ${event.summary}`}
+            allow="encrypted-media; picture-in-picture; web-share"
+            referrerpolicy="strict-origin-when-cross-origin"
+            allowfullscreen
+          />
+        )
+      }
       <div class="body">
         {event.hasPage && <div class="prose"><Content /></div>}
         {
@@ -60,6 +72,7 @@ const KIND = { work: 'Work', trip: 'Trip', project: 'Project', community: 'Commu
   h1 { font-size: 40px; font-weight: 800; line-height: 1.05; margin: 0; }
   .dates { font-weight: 600; font-size: 19px; color: var(--muted); margin: 0; }
   .summary { font-size: 20px; margin: 0; }
+  .video { display: block; border: 0; width: 100%; max-width: 760px; aspect-ratio: 16 / 9; margin-bottom: 40px; background: var(--ink); }
   .body { display: flex; flex-wrap: wrap; gap: 48px; align-items: flex-start; }
   .prose { flex: 1 1 480px; border-top: 6px solid var(--fill); padding-top: 24px; }
   aside { flex: 0 1 280px; }

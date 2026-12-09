@@ -23,6 +23,8 @@ export interface EventInput {
   summary: string;
   short?: string;
   hasPage: boolean;
+  /** YouTube video id, for a talk recording. */
+  video?: string;
 }
 
 export interface PostInput {
@@ -35,10 +37,16 @@ export interface PostInput {
 
 /** Sizes per breakpoint, in CSS px. Heights are what each kind of item needs to fit. */
 export const SIZES = {
-  m: { axisW: 60, lane: 22, gap: 3, gutter: 10, point: 176, head: 176, post: 340, photoPost: 500, labelFont: 13 },
-  t: { axisW: 88, lane: 42, gap: 4, gutter: 20, point: 140, head: 140, post: 300, photoPost: 400, labelFont: 16 },
-  d: { axisW: 116, lane: 132, gap: 4, gutter: 28, point: 140, head: 140, post: 300, photoPost: 440, labelFont: 16 },
+  m: { axisW: 60, lane: 22, gap: 3, gutter: 10, point: 176, head: 176, post: 340, photoPost: 500, labelFont: 13, vidW: 240 },
+  t: { axisW: 88, lane: 42, gap: 4, gutter: 20, point: 140, head: 140, post: 300, photoPost: 400, labelFont: 16, vidW: 400 },
+  d: { axisW: 116, lane: 132, gap: 4, gutter: 28, point: 140, head: 140, post: 300, photoPost: 440, labelFont: 16, vidW: 400 },
 } as const;
+
+/**
+ * How much a column segment can show. Desktop steps down as the segment gets shorter;
+ * phone and tablet have one sideways name, shown when it fits.
+ */
+export type Tier = 'full' | 'mid' | 'tiny' | 'narrow' | 'none';
 
 /** A span longer than this many days becomes a column; shorter, a block. */
 export const COLUMN_DAYS = 60;
@@ -116,7 +124,7 @@ export interface Geometry {
   total: number;
   /** Run-length day heights, [height, count], for the scrolling date in the browser. */
   runs: [number, number][];
-  columns: { slug: string; segments: { y: number; h: number; label: boolean }[]; x: number; w: number }[];
+  columns: { slug: string; segments: { y: number; h: number; tier: Tier }[]; x: number; w: number }[];
   blocks: { slug: string; x: number; y: number; h: number; strip?: { y: number; h: number } }[];
   points: { slug: string; x: number; y: number }[];
   posts: { slug: string; x: number; y: number; h: number }[];
@@ -138,7 +146,8 @@ export function layout(bp: Breakpoint, c: Classified, posts: PostInput[], today:
     for (let i = end(b); i <= ix(b.start); i++) grow(i, BLOCK_DAY);
     grow(end(b), z.head);
   }
-  for (const p of c.points) grow(ix(p.start), z.point);
+  // A talk recording adds a 16:9 player under the text.
+  for (const p of c.points) grow(ix(p.start), z.point + (p.video ? Math.round((z.vidW * 9) / 16) + 14 : 0));
   for (const p of posts) grow(ix(p.date), p.banner ? z.photoPost : z.post);
 
   const Y = [0];
@@ -161,8 +170,10 @@ export function layout(bp: Breakpoint, c: Classified, posts: PostInput[], today:
       const h = Y[to] - Y[from] - (cuts.includes(to) ? 0 : 3);
       if (h <= 0) return;
       const name = bp === 'd' ? col.title : col.short ?? col.title;
-      const need = bp === 'd' ? 150 : name.length * z.labelFont * 0.58 + 24;
-      segments.push({ y: Y[from], h, label: h >= need });
+      let tier: Tier;
+      if (bp === 'd') tier = h >= 140 ? 'full' : h >= 56 ? 'mid' : h >= 22 ? 'tiny' : 'none';
+      else tier = h >= name.length * z.labelFont * 0.58 + 24 ? 'narrow' : 'none';
+      segments.push({ y: Y[from], h, tier });
     };
     let a = end(col);
     for (const cut of cuts) {
