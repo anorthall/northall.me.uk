@@ -1,0 +1,96 @@
+:root {
+  --ground: #fcfcfb;
+  --ink: #16181d;
+  --muted: #565b69;
+  --rule: #c9ccd3;
+  --work: #1b3a8c;
+  --trip: #ffb81c;
+  --project: #7fd1b9;
+  --community: #cf3a1b;
+  --font: Overpass, 'Helvetica Neue', Arial, sans-serif;
+}
+
+/* Text colour on each kind's fill, chosen for contrast. */
+.kind-work { --fill: var(--work); --on: #fff; }
+.kind-trip { --fill: var(--trip); --on: var(--ink); }
+.kind-project { --fill: var(--project); --on: var(--ink); }
+.kind-community { --fill: var(--community); --on: #fff; }
+
+*, *::before, *::after { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--ground);
+  color: var(--ink);
+  font-family: var(--font);
+  line-height: 1.4;
+}
+
+a { color: var(--ink); }
+a:hover { color: var(--work); }
+a:focus-visible, button:focus-visible { outline: 3px solid var(--community); outline-offset: 3px; }
+img { max-width: 100%; }
+
+/* Overpass sits 0.1em high in its line; this nudges single-line labels back to centre. */
+.centred { line-height: 1; padding-top: 0.2em; }
+
+.page {
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 0 12px 96px;
+}
+@media (min-width: 640px) { .page { padding-inline: 28px; } }
+@media (min-width: 1100px) { .page { padding-inline: 40px; } }
+
+.social {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px 24px;
+  font-size: 17px;
+  padding-top: 28px;
+}
+.social a {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  text-decoration: none;
+}
+
+.back {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px 28px;
+  font-size: 17px;
+  padding-top: 28px;
+}
+.back a { min-height: 44px; display: flex; align-items: center; }
+.back a:first-child { font-weight: 800; }
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* Long-form text on post and event pages. */
+.prose {
+  max-width: 680px;
+  font-size: 19px;
+  line-height: 1.6;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+.prose > * { margin: 0; }
+.prose figure { display: flex; flex-direction: column; gap: 10px; margin: 10px 0; }
+.prose figure img { width: 100%; height: auto; display: block; }
+.prose figcaption { font-size: 16px; line-height: 1.4; color: var(--muted); }
+.prose .post-note { font-style: italic; color: var(--muted); }
+.prose .photo-link { text-decoration-style: dotted; }
+.prose h2, .prose h3 { line-height: 1.2; margin-top: 12px; }

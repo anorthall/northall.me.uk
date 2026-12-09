@@ -1,0 +1,328 @@
+---
+/**
+ * The timeline. Layout runs once per breakpoint at build time; each element carries
+ * its position for all three as CSS variables, and a media query picks the set.
+ * The only script is the date readout that follows the scroll.
+ */
+import { BREAKPOINTS, formatDay, type Classified, type Geometry, type PostInput } from '../lib/timeline';
+
+interface Props {
+  classified: Classified;
+  posts: PostInput[];
+  geo: Record<'m' | 't' | 'd', Geometry>;
+  today: string;
+}
+const { classified: c, posts, geo, today } = Astro.props;
+
+/** CSS variables for one value across breakpoints: --y-m, --y-t, --y-d. */
+const vars = (name: string, pick: (g: Geometry) => number | undefined) =>
+  BREAKPOINTS.map((bp) => {
+    const v = pick(geo[bp]);
+    return v === undefined ? '' : `--${name}-${bp}:${Math.round(v * 10) / 10}px;`;
+  }).join('');
+const box = (pick: (g: Geometry) => { x?: number; y: number; h?: number; w?: number } | undefined) =>
+  vars('x', (g) => pick(g)?.x) + vars('y', (g) => pick(g)?.y) + vars('h', (g) => pick(g)?.h) + vars('w', (g) => pick(g)?.w);
+
+const byKey = <T extends { slug: string }>(list: T[], slug: string) => list.find((x) => x.slug === slug);
+const columnGeo = (slug: string) => (g: Geometry) => byKey(g.columns, slug)!;
+const tickKeys = [...new Set(BREAKPOINTS.flatMap((bp) => geo[bp].ticks.map((t) => t.key)))];
+const tick = (key: string) => (g: Geometry) => g.ticks.find((t) => t.key === key);
+const runs = Object.fromEntries(BREAKPOINTS.map((bp) => [bp, geo[bp].runs]));
+const eventHref = (slug: string) => `/events/${slug}/`;
+---
+
+<div class="timeline" style={vars('total', (g) => g.total)} data-today={today} data-runs={JSON.stringify(runs)}>
+  <div class="readout" aria-hidden="true"><span class="centred" data-readout>{today}</span></div>
+
+  <ol class="axis" aria-hidden="true">
+    {
+      tickKeys.map((key) => {
+        const t = BREAKPOINTS.map((bp) => tick(key)(geo[bp])).find(Boolean)!;
+        const shown = BREAKPOINTS.filter((bp) => tick(key)(geo[bp])).map((bp) => `on-${bp}`).join(' ');
+        return (
+          <li class:list={['tick', shown, { year: t.year }]} style={vars('y', (g) => tick(key)(g)?.y)}>
+            <span class="centred">{t.label}</span>
+          </li>
+        );
+      })
+    }
+  </ol>
+
+  <h2 class="sr-only">Timeline</h2>
+
+  {
+    c.columns.map((col) => {
+      const segs = geo.d.columns.find((x) => x.slug === col.slug)!.segments;
+      return segs.map((_, i) => {
+        const seg = (g: Geometry) => columnGeo(col.slug)(g).segments[i];
+        const tiers = BREAKPOINTS.map((bp) => `tier-${bp}-${seg(geo[bp])?.tier ?? 'none'}`).join(' ');
+        return (
+          <a
+            href={eventHref(col.slug)}
+            class:list={['column', `kind-${col.kind}`, tiers]}
+            style={vars('x', (g) => columnGeo(col.slug)(g).x) + vars('w', (g) => columnGeo(col.slug)(g).w) + vars('y', (g) => seg(g)?.y) + vars('h', (g) => seg(g)?.h)}
+            aria-hidden={i > 0 ? 'true' : undefined}
+            tabindex={i > 0 ? -1 : undefined}
+          >
+            <span class="wide">
+              <strong>{col.title}</strong>
+              <span class="dates">{col.dates}</span>
+              <span class="rule" />
+              <span class="summary">{col.summary}</span>
+            </span>
+            <span class="mid">
+              <strong>{col.title}</strong>
+              <span class="dates">{col.dates}</span>
+            </span>
+            <span class="tiny centred">{col.title}</span>
+            <span class="narrow centred">{col.short ?? col.title}</span>
+          </a>
+        );
+      });
+    })
+  }
+
+  {
+    c.blocks.map((b) => {
+      const g = (x: Geometry) => byKey(x.blocks, b.slug)!;
+      return (
+        <>
+          <a href={eventHref(b.slug)} class:list={['block', `kind-${b.kind}`, { layered: b.layered }]} style={box(g)}>
+            <strong>{b.title}</strong>
+            <span class="dates">{b.dates}</span>
+            <span class="summary">{b.summary}</span>
+          </a>
+          {geo.d.blocks.find((x) => x.slug === b.slug)?.strip && (
+            <span
+              class:list={['strip', `kind-${b.kind}`]}
+              aria-hidden="true"
+              style={vars('x', (x) => g(x).x) + vars('y', (x) => g(x).strip?.y) + vars('h', (x) => g(x).strip?.h)}
+            />
+          )}
+        </>
+      );
+    })
+  }
+
+  {
+    c.points.map((p) => (
+      <div class:list={['point', `kind-${p.kind}`]} style={box((g) => byKey(g.points, p.slug))}>
+        <a href={eventHref(p.slug)}>
+          <span class="mark" aria-hidden="true" />
+          <strong>{p.title}</strong>
+          <span class="dates">{p.dates}</span>
+          <span class="summary">{p.summary}</span>
+        </a>
+        {p.video && (
+          <iframe
+            class="video"
+            src={`https://www.youtube-nocookie.com/embed/${p.video}`}
+            title={`Video: ${p.summary}`}
+            loading="lazy"
+            allow="encrypted-media; picture-in-picture; web-share"
+            referrerpolicy="strict-origin-when-cross-origin"
+            allowfullscreen
+          />
+        )}
+      </div>
+    ))
+  }
+
+  {
+    posts.map((p) => (
+      <article id={`post-${p.slug}`} class:list={['post', { photo: p.banner }]} style={box((g) => byKey(g.posts, p.slug))}>
+        <a href={`/posts/${p.slug}/`}>
+          {p.banner && <img src={p.banner} alt="" loading="lazy" />}
+          <span class="text">
+            <time datetime={p.date}>{formatDay(p.date)}</time>
+            <strong>{p.title}</strong>
+            <span class="summary">{p.summary}</span>
+          </span>
+        </a>
+      </article>
+    ))
+  }
+</div>
+
+<script>
+  // Date readout: map the scroll position back to a day using the day heights.
+  const root = document.querySelector<HTMLElement>('.timeline');
+  const out = root?.querySelector<HTMLElement>('[data-readout]');
+  if (root && out) {
+    const runs = JSON.parse(root.dataset.runs!) as Record<string, [number, number][]>;
+    const today = Date.parse(root.dataset.today!);
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const bp = () => (matchMedia('(min-width: 1100px)').matches ? 'd' : matchMedia('(min-width: 640px)').matches ? 't' : 'm');
+    const update = () => {
+      let y = Math.max(0, window.innerHeight * 0.3 - root.getBoundingClientRect().top);
+      let day = 0;
+      for (const [h, n] of runs[bp()]) {
+        if (y < h * n) {
+          day += Math.floor(y / h);
+          break;
+        }
+        y -= h * n;
+        day += n;
+      }
+      const d = new Date(today - day * 86_400_000);
+      out.textContent = `${months[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
+    };
+    let queued = false;
+    const onScroll = () => {
+      if (queued) return;
+      queued = true;
+      requestAnimationFrame(() => {
+        queued = false;
+        update();
+      });
+    };
+    addEventListener('scroll', onScroll, { passive: true });
+    addEventListener('resize', onScroll);
+    update();
+  }
+</script>
+
+<style>
+  .timeline {
+    --total: var(--total-m);
+    --x: var(--x-m);
+    position: relative;
+    height: var(--total);
+    margin-top: 40px;
+  }
+  .timeline > *:not(.readout, .axis, h2),
+  .tick {
+    position: absolute;
+    top: var(--y);
+    left: var(--x);
+    height: var(--h);
+    width: var(--w);
+  }
+  .timeline * { --y: var(--y-m); --h: var(--h-m); --x: var(--x-m); --w: var(--w-m); }
+  @media (min-width: 640px) {
+    .timeline { --total: var(--total-t); }
+    .timeline * { --y: var(--y-t); --h: var(--h-t); --x: var(--x-t); --w: var(--w-t); }
+  }
+  @media (min-width: 1100px) {
+    .timeline { --total: var(--total-d); }
+    .timeline * { --y: var(--y-d); --h: var(--h-d); --x: var(--x-d); --w: var(--w-d); }
+  }
+
+  .readout {
+    position: sticky;
+    top: 0;
+    z-index: 5;
+    height: 0;
+  }
+  .readout span {
+    display: inline-block;
+    background: var(--ink);
+    color: var(--ground);
+    font-weight: 800;
+    font-size: 14px;
+    padding: 0.45em 8px 0.25em;
+    margin-top: 12px;
+  }
+
+  .axis { list-style: none; margin: 0; padding: 0; }
+  .tick { left: 0; font-size: 13px; color: var(--muted); display: none; transform: translateY(-50%); }
+  .tick.year { color: var(--ink); font-weight: 800; font-size: 16px; }
+  .tick.on-m { display: block; }
+  @media (min-width: 640px) {
+    .tick { display: none; font-size: 15px; }
+    .tick.on-t { display: block; }
+  }
+  @media (min-width: 1100px) {
+    .tick.on-t:not(.on-d) { display: none; }
+    .tick.on-d { display: block; }
+  }
+
+  a { text-decoration: none; color: inherit; }
+  strong { font-weight: 800; display: block; }
+  .dates { font-weight: 600; display: block; }
+  .summary { display: block; }
+
+  .column {
+    background: var(--fill);
+    color: var(--on);
+    overflow: hidden;
+    display: flex;
+  }
+  .column .wide { display: none; padding: 12px; font-size: 15px; line-height: 1.3; }
+  .column .rule { display: block; height: 1px; background: currentColor; opacity: 0.5; margin: 8px 0; }
+  .column .narrow {
+    display: none;
+    writing-mode: vertical-rl;
+    transform: rotate(180deg);
+    font-weight: 800;
+    font-size: 13px;
+    padding: 12px 0;
+    padding-top: 0;
+    padding-right: 0.2em;
+    align-self: flex-end;
+    margin: 0 auto;
+  }
+  .column .mid { display: none; padding: 10px 10px 0; font-size: 15px; line-height: 1.2; min-width: 0; }
+  .column .mid strong, .column .tiny { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .column .tiny { display: none; align-self: center; padding-inline: 10px; font-size: 13px; font-weight: 800; min-width: 0; }
+  @media (max-width: 639px) { .column.tier-m-narrow .narrow { display: block; } }
+  @media (min-width: 640px) and (max-width: 1099px) {
+    .column .narrow { font-size: 16px; }
+    .column.tier-t-narrow .narrow { display: block; }
+  }
+  @media (min-width: 1100px) {
+    .column.tier-d-full .wide, .column.tier-d-mid .mid { display: block; }
+    .column.tier-d-tiny .tiny { display: block; }
+  }
+
+  .block, .point { right: 0; width: auto !important; }
+  .block {
+    background: var(--fill);
+    color: var(--on);
+    padding: 12px 14px;
+    font-size: 15px;
+    line-height: 1.3;
+    overflow: hidden;
+  }
+  .block.layered { margin-left: 22px; box-shadow: -3px 0 0 var(--ground); }
+  .strip { width: 18px !important; background: var(--fill); }
+
+  .point { padding-left: 22px; font-size: 15px; line-height: 1.35; max-width: 640px; }
+  .point .mark {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--fill);
+    box-shadow: 0 0 0 2px var(--ground);
+  }
+  .point .mark::after {
+    content: '';
+    position: absolute;
+    left: 10px;
+    top: 4px;
+    width: 8px;
+    height: 2px;
+    background: var(--fill);
+  }
+  .point strong { font-size: 18px; margin-top: -0.3em; }
+  .point > a { display: block; }
+  .point .video { display: block; border: 0; margin-top: 12px; width: min(400px, 100%); aspect-ratio: 16 / 9; background: var(--ink); }
+  @media (max-width: 639px) { .point .video { width: min(240px, 100%); } }
+  .point .dates { color: var(--muted); }
+
+  .post { right: 0; width: auto !important; padding: 18px 0; }
+  .post a { display: flex; flex-direction: column; gap: 14px; height: 100%; }
+  .post img { width: 100%; flex: 1; min-height: 0; object-fit: cover; display: block; }
+  .post .text { display: flex; flex-direction: column; gap: 6px; max-width: 640px; }
+  .post time { font-weight: 600; color: var(--muted); font-size: 15px; }
+  .post strong { font-size: 26px; line-height: 1.1; }
+  .post .summary { font-size: 17px; }
+  .post a:hover strong { color: var(--work); }
+  @media (min-width: 640px) {
+    .post strong { font-size: 32px; }
+    .post:not(.photo) strong { font-size: 36px; }
+  }
+</style>

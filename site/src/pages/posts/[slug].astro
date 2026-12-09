@@ -1,0 +1,42 @@
+---
+import { getCollection, render } from 'astro:content';
+import Base from '../../layouts/Base.astro';
+import { formatDay } from '../../lib/timeline';
+
+export async function getStaticPaths() {
+  const posts = await getCollection('posts', (p) => !p.data.draft);
+  return posts.map((post) => ({ params: { slug: post.id }, props: { post } }));
+}
+
+const { post } = Astro.props;
+const { Content } = await render(post);
+---
+
+<Base title={post.data.title} description={post.data.summary}>
+  <div class="page">
+    <nav class="back" aria-label="Site">
+      <a href="/">Andrew Northall</a>
+      <a href={`/#post-${post.id}`}>Back to the timeline</a>
+    </nav>
+    <article>
+      <header>
+        <time datetime={post.data.date}>{formatDay(post.data.date)}</time>
+        <h1>{post.data.title}</h1>
+        <p class="summary">{post.data.summary}</p>
+      </header>
+      {post.data.banner && <img class="banner" src={post.data.banner} alt="" />}
+      <div class="prose">
+        <Content />
+      </div>
+    </article>
+  </div>
+</Base>
+
+<style>
+  header { max-width: 760px; margin: 48px 0 28px; display: flex; flex-direction: column; gap: 10px; }
+  time { font-weight: 600; color: var(--muted); font-size: 17px; }
+  h1 { font-size: 40px; font-weight: 800; line-height: 1.05; letter-spacing: -0.01em; margin: 0; }
+  .summary { font-size: 20px; margin: 0; }
+  .banner { width: 100%; max-height: 520px; object-fit: cover; display: block; margin-bottom: 40px; }
+  @media (min-width: 640px) { h1 { font-size: 56px; } }
+</style>
