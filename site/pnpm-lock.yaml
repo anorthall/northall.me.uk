@@ -8,6 +8,9 @@ importers:
 
   .:
     dependencies:
+      '@fontsource/overpass':
+        specifier: ^5.3.1
+        version: 5.3.1
       astro:
         specifier: ^5.0.0
         version: 5.18.2(rollup@4.70.1)(typescript@5.9.3)(yaml@2.9.1)
@@ -587,6 +590,9 @@ packages:
     engines: {node: '>=18'}
     cpu: [x64]
     os: [win32]
+
+  '@fontsource/overpass@5.3.1':
+    resolution: {integrity: sha512-W8j64YvNxG5M+jl6WTTpzdsdHdwDVV1EIdn0tNFdkqBjgNtjz84O1AfWdnA1IsdHHTr32m4OqTJSksBR81fn4A==}
 
   '@img/colour@1.1.0':
     resolution: {integrity: sha512-Td76q7j57o/tLVdgS746cYARfSyxk8iEfRxewL9h4OMzYhbW4TAcppl0mT4eyqXddh6L/jwoM75mo7ixa/pCeQ==}
@@ -2729,6 +2735,8 @@ snapshots:
 
   '@esbuild/win32-x64@0.28.2':
     optional: true
+
+  '@fontsource/overpass@5.3.1': {}
 
   '@img/colour@1.1.0':
     optional: true

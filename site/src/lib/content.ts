@@ -13,7 +13,7 @@ export async function loadPosts(): Promise<PostInput[]> {
 
 export async function loadEvents(): Promise<EventInput[]> {
   const events = await getCollection('events');
-  return events.map((e) => ({ slug: e.id, ...e.data, hasPage: Boolean(e.body?.trim()) }));
+  return events.map((e) => ({ slug: e.id, ...e.data, hasPage: Boolean(e.body?.trim()), linked: Boolean(e.body?.trim() || e.data.video) }));
 }
 
 export async function loadTimeline() {
@@ -30,7 +30,7 @@ export function meanwhile(event: EventInput, events: EventInput[], posts: PostIn
   return [
     ...events
       .filter((o) => o.slug !== event.slug && overlaps(o.start, o.end ?? (o.ongoing ? TODAY : o.start)))
-      .map((o) => ({ href: `/events/${o.slug}/`, title: o.title, kind: o.kind as string, date: o.start })),
+      .map((o) => ({ href: o.linked ? `/events/${o.slug}/` : o.url, title: o.title, kind: o.kind as string, date: o.start })),
     ...posts.filter((p) => overlaps(p.date, p.date)).map((p) => ({ href: `/posts/${p.slug}/`, title: p.title, kind: 'post', date: p.date })),
   ].sort((a, b) => b.date.localeCompare(a.date));
 }

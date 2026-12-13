@@ -158,8 +158,10 @@ cython_debug/
 #  option (not recommended) you can uncomment the following to ignore the entire idea folder.
 .idea/
 
-# Pelican
-output/
+# Astro
+node_modules/
+.astro/
+.playwright-mcp/
 
 # Astro site: keep its TypeScript lib folder despite the Python lib/ rule above
 !/site/src/lib/

@@ -60,7 +60,8 @@ describe('column tiers', () => {
     const withVideo = EVENTS.map((e) => (e.slug === 'matienzo' ? { ...e, video: 'C_SlKFOVOHE' } : e));
     const plain = layout('d', classify(EVENTS, TODAY), POSTS, TODAY, FIRST);
     const video = layout('d', classify(withVideo, TODAY), POSTS, TODAY, FIRST);
-    expect(video.total - plain.total).toBeGreaterThanOrEqual(225);
+    // Text, a 16:9 player at least 400px wide and a gap, less the plain item's own height.
+    expect(video.total - plain.total).toBeGreaterThanOrEqual(96 + 12 + 225 + 24 - 140);
   });
 });
 

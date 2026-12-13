@@ -3,7 +3,8 @@ title: "Northern Trains"
 kind: work
 start: 2018-10-01
 end: 2023-05-14
-summary: "Train driver, Darlington"
+summary: "Drove regional passenger trains around the north east of England, and used 'spare' time to study software engineering and make scheduling software for train drivers."
+url: "https://www.northernrailway.co.uk/"
 ---
 
 I drove passenger trains, and used my spare time to work on software projects.

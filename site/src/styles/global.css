@@ -12,7 +12,7 @@
 
 /* Text colour on each kind's fill, chosen for contrast. */
 .kind-work { --fill: var(--work); --on: #fff; }
-.kind-trip { --fill: var(--trip); --on: var(--ink); }
+.kind-conference, .kind-trip { --fill: var(--trip); --on: var(--ink); }
 .kind-project { --fill: var(--project); --on: var(--ink); }
 .kind-community { --fill: var(--community); --on: #fff; }
 

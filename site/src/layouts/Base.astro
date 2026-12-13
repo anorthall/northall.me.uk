@@ -1,11 +1,17 @@
 ---
+import '@fontsource/overpass/latin-400.css';
+import '@fontsource/overpass/latin-600.css';
+import '@fontsource/overpass/latin-800.css';
 import '../styles/global.css';
 
 interface Props {
   title: string;
   description: string;
+  /** Picture for link previews; defaults to the profile photo. */
+  image?: string;
 }
-const { title, description } = Astro.props;
+const { title, description, image = '/images/profile.jpg' } = Astro.props;
+const url = new URL(Astro.url.pathname, Astro.site);
 const full = title === 'Andrew Northall' ? title : `${title} | Andrew Northall`;
 ---
 
@@ -17,11 +23,18 @@ const full = title === 'Andrew Northall' ? title : `${title} | Andrew Northall`;
     <meta name="author" content="Andrew Northall" />
     <meta name="description" content={description} />
     <title>{full}</title>
-    <link rel="canonical" href={new URL(Astro.url.pathname, Astro.site)} />
+    <link rel="canonical" href={url} />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="icon" href="/favicon-32.png" type="image/png" sizes="32x32" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Andrew Northall" />
+    <meta property="og:title" content={full} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={url} />
+    <meta property="og:image" content={new URL(image, Astro.site)} />
+    <meta name="twitter:card" content="summary" />
     <link rel="alternate" type="application/atom+xml" title="Andrew Northall" href="/feeds/all.atom.xml" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap" />
   </head>
   <body>
     <slot />

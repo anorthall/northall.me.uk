@@ -27,15 +27,18 @@ const events = defineCollection({
   schema: z
     .object({
       title: z.string(),
-      kind: z.enum(['work', 'trip', 'project', 'community']),
+      kind: z.enum(['work', 'conference', 'trip', 'project', 'community']),
       start: isoDate,
       end: isoDate.optional(),
       ongoing: z.boolean().default(false),
-      summary: z.string(),
+      /** Optional line under the title. */
+      summary: z.string().default(''),
       /** Name for the narrow sideways label on phones, if the title is long. */
       short: z.string().optional(),
       /** Time of day for a single-day event, shown after its date, e.g. "10:30 – 11:00 Athens time". */
       time: z.string().optional(),
+      /** The organisation's, event's or project's own website. */
+      url: z.string().url().optional(),
       /** YouTube video id of a talk recording, shown as a player. */
       video: z.string().regex(/^[\w-]{11}$/, 'use the 11-character YouTube video id').optional(),
     })

@@ -9,39 +9,44 @@ const { posts, classified, first } = await loadTimeline();
 const geo = Object.fromEntries(BREAKPOINTS.map((bp) => [bp, layout(bp, classified, posts, TODAY, first)])) as Record<'m' | 't' | 'd', Geometry>;
 ---
 
-<Base title="Andrew Northall" description="A caver, cyclist and software engineer from the UK.">
+<Base title="Andrew Northall" description="An outdoor enthusiast and software engineer from the UK.">
   <div class="page">
     <Social />
     <header class="intro">
       <div class="text">
         <h1>Andrew Northall</h1>
-        <p class="tag">A caver, cyclist and software engineer from the UK.</p>
+        <p class="tag">An outdoor enthusiast and software engineer from the UK.</p>
         <p>
-          I write software at <a class="kind-work" href="/events/octopus-electric-vehicles/">Octopus Electric Vehicles</a> in London. I was the founding backend
-          developer at <a class="kind-work" href="/events/glite-tech/">Glite Tech</a>, and before that I spent nearly five years driving trains out of
-          Darlington, writing tools for my fellow drivers between shifts.
+          I write software at <a class="kind-work" href="https://octopusev.com/">Octopus Electric Vehicles</a> in London. I was the founding backend
+          engineer at <a class="kind-work" href="https://glite.ai/">Glite Tech</a>, and before that I spent several years
+          driving trains out of Darlington. I also spent some time as
+          <a class="kind-work" href="/events/tall-ships-youth-trust/">professional crew on ocean sailing yachts</a>.
         </p>
         <p>
-          Outside work, I’m a caver. I log my <span class="kind-trip mark">trips</span> on <a class="kind-project" href="https://caves.app">caves.app</a>,
-          which I built, and I’m putting decades of caving incident reports online with the <a class="kind-community" href="/events/nss/">National Speleological Society</a>.
-        </p>
-        <p>
-          I help organise <a class="kind-community" href="/events/europython-2026/">EuroPython</a>, I’ve spoken at DjangoCon Europe and FOSDEM, and I operate
+          I help organise <a class="kind-community" href="https://europython.eu/">EuroPython</a>,
+          <a class="kind-conference" href="https://2026.djangocon.eu/">DjangoCon Europe</a>, and
+          <a class="kind-community" href="https://djangolondon.com/">Django London</a>. I’ve spoken at
+          DjangoCon Europe and
+          FOSDEM, and I operate
           <a href="/radio/">amateur radio</a> from hilltops as 2E0TIE.
         </p>
-        <ul class="legend" aria-label="Key">
-          <li class="kind-work"><span class="centred">Work</span></li>
-          <li class="kind-trip"><span class="centred">Trips</span></li>
-          <li class="kind-project"><span class="centred">Projects</span></li>
-          <li class="kind-community"><span class="centred">Community</span></li>
-          <li class="post-key"><span class="centred">Posts</span></li>
-        </ul>
       </div>
       <div class="photo">
         <img src="/images/profile.jpg" alt="Andrew smiling in a sun hat on the Great Wall of China, with green mountains behind" width="260" height="260" />
       </div>
     </header>
     <main>
+      <div class="timeline-intro">
+        <h2>Timeline</h2>
+        <p>Newest first. Columns ran for months or years, boxes are shorter events, and dots mark a single day.</p>
+      </div>
+      <ul class="legend" aria-label="Key">
+        <li class="kind-work"><span class="centred">Work</span></li>
+        <li class="kind-conference"><span class="centred">Conferences</span></li>
+        <li class="kind-project"><span class="centred">Projects</span></li>
+        <li class="kind-community"><span class="centred">Community</span></li>
+        <li class="post-key"><span class="centred">Posts</span></li>
+      </ul>
       <Timeline classified={classified} posts={posts} geo={geo} today={TODAY} />
     </main>
   </div>
@@ -72,7 +77,10 @@ const geo = Object.fromEntries(BREAKPOINTS.map((bp) => [bp, layout(bp, classifie
   .photo::before { content: ''; position: absolute; inset: 16px -16px -16px 16px; background: var(--trip); }
   .photo img { position: relative; width: 100%; height: 100%; object-fit: cover; display: block; }
 
-  .legend { list-style: none; padding: 0; margin: 22px 0 0; display: flex; flex-wrap: wrap; gap: 8px 24px; font-size: 16px; }
+  .timeline-intro { margin-top: 44px; padding-top: 20px; border-top: 2px solid var(--ink); }
+  .timeline-intro h2 { font-size: 28px; font-weight: 800; line-height: 1.1; margin: 0 0 6px; }
+  .timeline-intro p { margin: 0; color: var(--muted); font-size: 16px; }
+  .legend { list-style: none; padding: 0; margin: 16px 0 0; display: flex; flex-wrap: wrap; gap: 8px 24px; font-size: 16px; }
   .legend li { display: flex; align-items: center; gap: 8px; }
   .legend li::before { content: ''; width: 16px; height: 16px; background: var(--fill); }
   .legend .post-key::before { background: var(--ink); }

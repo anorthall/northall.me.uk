@@ -6,7 +6,8 @@ import { loadTimeline, meanwhile, TODAY } from '../../lib/content';
 
 export async function getStaticPaths() {
   const events = await getCollection('events');
-  return events.map((entry) => ({ params: { slug: entry.id }, props: { entry } }));
+  // Only events with something to show get a page: body text or a video.
+  return events.filter((e) => e.body?.trim() || e.data.video).map((entry) => ({ params: { slug: entry.id }, props: { entry } }));
 }
 
 const { entry } = Astro.props;
@@ -17,10 +18,10 @@ const long = (Date.parse(event.end ?? TODAY) - Date.parse(event.start)) / 86_400
 // Long events show full dates here, not just years.
 const dates = dateLabel(event, false);
 const others = meanwhile(event, events, posts);
-const KIND = { work: 'Work', trip: 'Trip', project: 'Project', community: 'Community' } as const;
+const KIND = { work: 'Work', conference: 'Conference', trip: 'Trip', project: 'Project', community: 'Community' } as const;
 ---
 
-<Base title={event.title} description={event.summary}>
+<Base title={event.title} description={event.summary || event.title}>
   <div class="page">
     <nav class="back" aria-label="Site">
       <a href="/">Andrew Northall</a>
@@ -31,7 +32,8 @@ const KIND = { work: 'Work', trip: 'Trip', project: 'Project', community: 'Commu
         <p class="kind"><span class="centred">{KIND[event.kind]}</span></p>
         <h1>{event.title}</h1>
         <p class="dates">{dates}</p>
-        <p class="summary">{event.summary}</p>
+        {event.summary && <p class="summary">{event.summary}</p>}
+        {event.url && <p class="website"><a href={event.url}>{new URL(event.url).hostname.replace(/^www\./, '')}</a></p>}
       </header>
       {
         event.video && (
@@ -54,7 +56,7 @@ const KIND = { work: 'Work', trip: 'Trip', project: 'Project', community: 'Commu
               <ul>
                 {others.map((o) => (
                   <li class={o.kind === 'post' ? 'post' : `kind-${o.kind}`}>
-                    <a href={o.href}>{o.title}</a>
+                    {o.href ? <a href={o.href}>{o.title}</a> : <span>{o.title}</span>}
                   </li>
                 ))}
               </ul>
@@ -72,6 +74,8 @@ const KIND = { work: 'Work', trip: 'Trip', project: 'Project', community: 'Commu
   h1 { font-size: 40px; font-weight: 800; line-height: 1.05; margin: 0; }
   .dates { font-weight: 600; font-size: 19px; color: var(--muted); margin: 0; }
   .summary { font-size: 20px; margin: 0; }
+  .website { margin: 8px 0 0; font-weight: 600; }
+  .website a { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; }
   .video { display: block; border: 0; width: 100%; max-width: 760px; aspect-ratio: 16 / 9; margin-bottom: 40px; background: var(--ink); }
   .body { display: flex; flex-wrap: wrap; gap: 48px; align-items: flex-start; }
   .prose { flex: 1 1 480px; border-top: 6px solid var(--fill); padding-top: 24px; }
