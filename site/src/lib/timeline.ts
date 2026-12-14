@@ -84,7 +84,7 @@ const MAX_TEXT = 640;
 /** Title size of dated items and blocks. */
 const TITLE = 20;
 /** How far a dated item inside a block sits in from the block's left edge: the strip and a gap. */
-const IN_BLOCK = STRIP + 14;
+const IN_BLOCK = { m: STRIP + 4, t: STRIP + 14, d: STRIP + 14 };
 
 /**
  * Lines a text wraps to in a given width, breaking at spaces. Character widths are an
@@ -211,6 +211,7 @@ export interface Segment {
 
 export function layout(bp: Breakpoint, c: Classified, posts: PostInput[], today: string, first: string): Geometry {
   const z = SIZES[bp];
+  const inBlock = IN_BLOCK[bp];
   const ix = (iso: string) => Math.round(days(iso, today));
   const n = ix(first) + 1;
   const end = (e: { end?: string }) => (e.end ? ix(e.end) : 0);
@@ -238,7 +239,7 @@ export function layout(bp: Breakpoint, c: Classified, posts: PostInput[], today:
   const blockX = (b: Block) => freeX(end(b), ix(b.start));
   const pointX = (p: Point) => {
     const host = c.blocks.find((b) => b.slug === p.inBlock);
-    return host ? blockX(host) + IN_BLOCK : freeX(ix(p.start), ix(p.start));
+    return host ? blockX(host) + inBlock : freeX(ix(p.start), ix(p.start));
   };
 
   // Block heads: padding, then title, dates and summary at 15px with 1.3 line height.
@@ -261,13 +262,13 @@ export function layout(bp: Breakpoint, c: Classified, posts: PostInput[], today:
   const videoFoot = new Map<string, number>();
   for (const p of c.points) {
     // Fit the wrapped text: the title, then dates and summary at 15px.
-    const avail = Math.min(MAX_TEXT, z.textW * z.stream, z.textW - pointX(p)) - POINT_PAD - (p.inBlock ? IN_BLOCK : 0);
+    const avail = Math.min(MAX_TEXT, z.textW * z.stream, z.textW - pointX(p)) - POINT_PAD - (p.inBlock ? inBlock : 0);
     const text = wrap(p.title, TITLE, avail, true) * TITLE * 1.35 + wrap(p.dates, 15, avail, true) * 20.3 + wrap(p.summary, 15, avail) * 20.3 + (p.summary ? SUMMARY_GAP : 0);
     if (!p.video) {
       grow(ix(p.start), Math.max(z.point, text + POINT_GAP));
       continue;
     }
-    const w = z.width ? Math.min(z.vidW, z.width * z.stream - POINT_PAD - (p.inBlock ? IN_BLOCK : 0), z.width - pointX(p) - POINT_PAD) : z.vidW;
+    const w = z.width ? Math.min(z.vidW, z.width * z.stream - POINT_PAD - (p.inBlock ? inBlock : 0), z.width - pointX(p) - POINT_PAD) : z.vidW;
     const foot = (bp === 'm' ? z.point : Math.max(POINT_TEXT[bp], text)) + 12 + Math.round((w * 9) / 16);
     videoFoot.set(p.slug, foot);
     // Inside a block the strip ends at the player; elsewhere leave the usual gap.

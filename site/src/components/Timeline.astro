@@ -540,6 +540,7 @@ const tracks = Object.fromEntries(
   /* Every dot's stub runs back to the rails, or to the strip of the block it sits in. */
   .point .mark::after, .post .mark::after { left: calc(-6px - var(--gutter)); width: calc(var(--gutter) + 11px); }
   .point.in-block .mark::after { left: -20px; width: 25px; }
+  @media (max-width: 639px) { .point.in-block .mark::after { left: -10px; width: 15px; } }
   /* A track's start entry: a bar joins its dot to its own rail, across any rails in between. */
   .point.start .mark::after { left: calc(-6px - var(--reach)); width: calc(var(--reach) + 11px); }
   .point.start.reach .mark::after { left: calc(var(--rail) - var(--lane) - 6px - var(--reach)); width: calc(var(--reach) + 11px + var(--lane) - var(--rail)); }
