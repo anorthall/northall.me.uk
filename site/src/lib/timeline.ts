@@ -192,10 +192,12 @@ export interface Geometry {
    * open and rail say what it shows when its lane is open and when it is a rail.
    */
   columns: { slug: string; lane: number; segments: Segment[]; x: number; w: number }[];
-  blocks: { slug: string; x: number; y: number; h: number; strip?: { y: number; h: number } }[];
+  /** after: the highest lane beside the item. Opening a higher lane slides every lane up to
+   *  this one left, so the page slides the item with them. */
+  blocks: { slug: string; x: number; y: number; h: number; after: number; strip?: { y: number; h: number } }[];
   /** reach: for a track's start entry, the gap from its rail's right edge to the item, lane 0 open. */
-  points: { slug: string; x: number; y: number; reach?: number }[];
-  posts: { slug: string; x: number; y: number; h: number }[];
+  points: { slug: string; x: number; y: number; after: number; reach?: number }[];
+  posts: { slug: string; x: number; y: number; h: number; after: number }[];
   ticks: { key: string; label: string; y: number; year: boolean }[];
   /** Height of a rail's name box, shared by every rail so the names start level. */
   railText: number;
@@ -232,11 +234,13 @@ export function layout(bp: Breakpoint, c: Classified, posts: PostInput[], today:
     return x;
   };
   // Left edge of the free space beside whatever columns run between days a and b.
-  const freeX = (a: number, b: number) => {
+  // The highest lane with a column alongside days a..b, or -1: an item there sits just right of it.
+  const after = (a: number, b: number) => {
     let top = -1;
     for (const col of c.columns) if (end(col) <= b && ix(col.start) >= a) top = Math.max(top, col.lane);
-    return laneX(top + 1) - z.gap + z.gutter;
+    return top;
   };
+  const freeX = (a: number, b: number) => laneX(after(a, b) + 1) - z.gap + z.gutter;
 
   // Left edges depend only on columns and blocks, not on day heights, so they can come first.
   const blockX = (b: Block) => freeX(end(b), ix(b.start));
@@ -376,16 +380,18 @@ export function layout(bp: Breakpoint, c: Classified, posts: PostInput[], today:
       if (Math.max(...foot) > 0) strip.h = Y[last] + 1 - strip.y;
       h = cut;
     }
-    return { slug: b.slug, x: blockX(b), y, h, strip };
+    return { slug: b.slug, x: blockX(b), y, h, after: after(end(b), ix(b.start)), strip };
   });
 
   const points = c.points.map((p) => {
     const rail = c.columns.find((col) => col.slug === p.railOf);
     const reach = rail ? pointX(p) - laneX(rail.lane) - laneW(rail.lane) : undefined;
-    return { slug: p.slug, x: pointX(p), y: Y[ix(p.start)], reach };
+    const host = c.blocks.find((b) => b.slug === p.inBlock);
+    const beside = host ? after(end(host), ix(host.start)) : after(ix(p.start), ix(p.start));
+    return { slug: p.slug, x: pointX(p), y: Y[ix(p.start)], after: beside, reach };
   });
 
-  const postGeo = posts.map((p) => ({ slug: p.slug, x: postX(p), y: Y[ix(p.date)], h: postH(p) }));
+  const postGeo = posts.map((p) => ({ slug: p.slug, x: postX(p), y: Y[ix(p.date)], h: postH(p), after: after(ix(p.date), ix(p.date)) }));
 
   // Axis labels: years, then months: always for a month with something in it, elsewhere wherever there is room.
   const ticks: Geometry['ticks'] = [];

@@ -36,7 +36,8 @@ const full = title === 'Andrew Northall' ? title : `${title} | Andrew Northall`;
     <meta property="og:url" content={url} />
     <meta property="og:image" content={new URL(image, Astro.site)} />
     <meta name="twitter:card" content="summary" />
-    <link rel="alternate" type="application/atom+xml" title="Andrew Northall" href="/feeds/all.atom.xml" />
+    <link rel="alternate" type="application/rss+xml" title="Andrew Northall (RSS)" href="/feeds/all.rss.xml" />
+    <link rel="alternate" type="application/atom+xml" title="Andrew Northall (Atom)" href="/feeds/all.atom.xml" />
   </head>
   <body>
     <slot />

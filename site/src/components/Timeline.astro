@@ -117,7 +117,7 @@ const tracks = Object.fromEntries(
       const Tag = tag(b);
       return (
         <>
-          <Tag href={eventHref(b)} class:list={['block', `kind-${b.kind}`, { layered: b.layered }]} style={box(g)} data-block={b.slug}>
+          <Tag href={eventHref(b)} class:list={['block', `kind-${b.kind}`, { layered: b.layered }]} style={box(g)} data-block={b.slug} data-after={g(geo.d).after}>
             <strong>{b.title}</strong>
             <span class="dates">{b.dates}</span>
             {b.summary && <span class="summary">{b.summary}</span>}
@@ -125,6 +125,7 @@ const tracks = Object.fromEntries(
           {geo.d.blocks.find((x) => x.slug === b.slug)?.strip && (
             <span
               class:list={['strip', `kind-${b.kind}`]}
+              data-after={g(geo.d).after}
               aria-hidden="true"
               style={vars('x', (x) => g(x).x) + vars('y', (x) => g(x).strip?.y) + vars('h', (x) => g(x).strip?.h)}
             />
@@ -141,6 +142,7 @@ const tracks = Object.fromEntries(
       <div
         class:list={['point', `kind-${p.kind}`, { start: p.railOf, 'in-block': p.inBlock, 'has-video': p.video }]}
         data-host={p.inBlock}
+        data-after={byKey(geo.d.points, p.slug)?.after}
         data-lane={c.columns.find((col) => col.slug === p.railOf)?.lane}
         style={box((g) => byKey(g.points, p.slug)) + vars('reach', (g) => byKey(g.points, p.slug)?.reach) + hostFill(p)}
       >
@@ -160,7 +162,7 @@ const tracks = Object.fromEntries(
 
   {
     posts.map((p) => (
-      <article id={`post-${p.slug}`} class:list={['post', { photo: p.banner }]} style={box((g) => byKey(g.posts, p.slug))}>
+      <article id={`post-${p.slug}`} class:list={['post', { photo: p.banner }]} style={box((g) => byKey(g.posts, p.slug))} data-after={byKey(geo.d.posts, p.slug)?.after}>
         <span class="mark" aria-hidden="true" />
         <a href={`/posts/${p.slug}/`}>
           <span class="meta"><span class="badge centred">Post</span><time datetime={p.date}>{formatDay(p.date)}</time></span>
@@ -259,6 +261,7 @@ const tracks = Object.fromEntries(
     const wide = matchMedia('(min-width: 640px)');
     const columns = [...root.querySelectorAll<HTMLElement>('.column')];
     const starts = [...root.querySelectorAll<HTMLElement>('.point.start')];
+    const items = [...root.querySelectorAll<HTMLElement>('[data-after]')];
     const columnOf = (t: EventTarget | null) => (t instanceof Element ? t.closest<HTMLElement>('.column') : null);
     const laneOf = (el: HTMLElement) => Number(el.dataset.lane);
 
@@ -272,8 +275,11 @@ const tracks = Object.fromEntries(
         el.classList.toggle('open', lane === k);
         el.classList.toggle('shift', lane >= 1 && lane <= k);
       }
-      // A start entry's bar stretches to its rail when that rail has slid left.
-      for (const el of starts) el.classList.toggle('reach', laneOf(el) < k);
+      // An item beside lanes that all slid left slides with them.
+      const slides = (el: HTMLElement) => Number(el.dataset.after) >= 0 && Number(el.dataset.after) < k;
+      for (const el of items) el.classList.toggle('shift', slides(el));
+      // A start entry that stays put stretches its bar to its rail when that rail has slid left.
+      for (const el of starts) el.classList.toggle('reach', laneOf(el) < k && !slides(el));
     };
     // When the open lane scrolls out of view, open the leftmost lane still on screen.
     const onScreen = (el: HTMLElement) => {
@@ -500,7 +506,8 @@ const tracks = Object.fromEntries(
   @media (min-width: 640px) {
     .timeline .column { width: var(--rail); transition: width 150ms, transform 150ms; }
     .timeline .column.open { width: var(--lane); }
-    .timeline .column.shift { transform: translateX(calc(var(--rail) - var(--lane))); }
+    .timeline .column.shift, .timeline .shift[data-after] { transform: translateX(calc(var(--rail) - var(--lane))); }
+    .timeline [data-after] { transition: transform 150ms; }
     .column .narrow { top: 0; }
   }
   @media (min-width: 640px) and (max-width: 1099px) {
@@ -515,7 +522,7 @@ const tracks = Object.fromEntries(
     .column:not(.open).rail-d-narrow .narrow { display: block; }
   }
   @media (prefers-reduced-motion: reduce) {
-    .timeline .column { transition: none; }
+    .timeline .column, .timeline [data-after] { transition: none; }
   }
 
   .block, .point { right: 0; width: auto !important; }

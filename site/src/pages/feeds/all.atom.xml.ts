@@ -1,21 +1,20 @@
 import type { APIRoute } from 'astro';
-import { loadPosts } from '../../lib/content';
+import { escape, feedItems } from '../../lib/feed';
 
-// Same URL as the Pelican feed, so existing subscribers keep working.
-const escape = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-
+// Same URL as the Pelican feed, so existing subscribers keep working. Posts and timeline events.
 export const GET: APIRoute = async ({ site }) => {
-  const posts = await loadPosts();
   const base = site!.toString().replace(/\/$/, '');
-  const entries = posts
+  const items = await feedItems(base);
+  const entries = items
     .map(
-      (p) => `  <entry>
-    <title>${escape(p.title)}</title>
-    <link href="${base}/posts/${p.slug}/" rel="alternate"/>
-    <id>${base}/posts/${p.slug}/</id>
-    <published>${p.date}T00:00:00Z</published>
-    <updated>${p.date}T00:00:00Z</updated>
-    <summary>${escape(p.summary)}</summary>
+      (i) => `  <entry>
+    <title>${escape(i.title)}</title>
+    <link href="${escape(i.link)}" rel="alternate"/>
+    <id>${escape(i.id)}</id>
+    <published>${i.date}T00:00:00Z</published>
+    <updated>${i.date}T00:00:00Z</updated>
+    <category term="${escape(i.category)}"/>
+    <summary>${escape(i.summary)}</summary>
   </entry>`,
     )
     .join('\n');
@@ -25,7 +24,7 @@ export const GET: APIRoute = async ({ site }) => {
   <link href="${base}/" rel="alternate"/>
   <link href="${base}/feeds/all.atom.xml" rel="self"/>
   <id>${base}/</id>
-  <updated>${posts[0]?.date ?? '2022-01-01'}T00:00:00Z</updated>
+  <updated>${items[0]?.date ?? '2022-01-01'}T00:00:00Z</updated>
   <author><name>Andrew Northall</name></author>
 ${entries}
 </feed>
