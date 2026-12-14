@@ -1,5 +1,7 @@
 :root {
-  --ground: #fcfcfb;
+  color-scheme: light dark;
+  /* A warm paper white, and near-black ink. */
+  --ground: #f8f6f1;
   --ink: #16181d;
   --muted: #565b69;
   --rule: #c9ccd3;
@@ -7,13 +9,30 @@
   --trip: #ffb81c;
   --project: #7fd1b9;
   --community: #cf3a1b;
+  /* Link hover: work blue, lightened in dark mode so it reads on the dark ground. */
+  --hover: var(--work);
+  /* Text on the light fills (yellow and green), which stays dark in both themes. */
+  --on-light: #16181d;
   --font: Overpass, 'Helvetica Neue', Arial, sans-serif;
+}
+
+/* Dark mode follows the device setting: the ground and ink swap, and work blue
+   lifts so its edges stay visible against the dark ground. */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --ground: #131519;
+    --ink: #ecebe6;
+    --muted: #a2a7b3;
+    --rule: #3a3f49;
+    --work: #3459c4;
+    --hover: #9db3ff;
+  }
 }
 
 /* Text colour on each kind's fill, chosen for contrast. */
 .kind-work { --fill: var(--work); --on: #fff; }
-.kind-conference, .kind-trip { --fill: var(--trip); --on: var(--ink); }
-.kind-project { --fill: var(--project); --on: var(--ink); }
+.kind-conference, .kind-trip { --fill: var(--trip); --on: var(--on-light); }
+.kind-project { --fill: var(--project); --on: var(--on-light); }
 .kind-community { --fill: var(--community); --on: #fff; }
 
 *, *::before, *::after { box-sizing: border-box; }
@@ -27,7 +46,7 @@ body {
 }
 
 a { color: var(--ink); }
-a:hover { color: var(--work); }
+a:hover { color: var(--hover); }
 a:focus-visible, button:focus-visible { outline: 3px solid var(--community); outline-offset: 3px; }
 img { max-width: 100%; }
 
