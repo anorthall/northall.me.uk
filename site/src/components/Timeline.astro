@@ -8,6 +8,7 @@
  * On phones every lane is a rail, and tapping one opens a bottom sheet with its details.
  * Two scripts: the date readout that follows the scroll, and the lanes and sheet.
  */
+import Video from './Video.astro';
 import { BREAKPOINTS, formatDay, type Classified, type Geometry, type PostInput } from '../lib/timeline';
 
 interface Props {
@@ -116,7 +117,7 @@ const tracks = Object.fromEntries(
       const Tag = tag(b);
       return (
         <>
-          <Tag href={eventHref(b)} class:list={['block', `kind-${b.kind}`, { layered: b.layered }]} style={box(g)}>
+          <Tag href={eventHref(b)} class:list={['block', `kind-${b.kind}`, { layered: b.layered }]} style={box(g)} data-block={b.slug}>
             <strong>{b.title}</strong>
             <span class="dates">{b.dates}</span>
             {b.summary && <span class="summary">{b.summary}</span>}
@@ -139,6 +140,7 @@ const tracks = Object.fromEntries(
       return (
       <div
         class:list={['point', `kind-${p.kind}`, { start: p.railOf, 'in-block': p.inBlock, 'has-video': p.video }]}
+        data-host={p.inBlock}
         data-lane={c.columns.find((col) => col.slug === p.railOf)?.lane}
         style={box((g) => byKey(g.points, p.slug)) + vars('reach', (g) => byKey(g.points, p.slug)?.reach) + hostFill(p)}
       >
@@ -149,15 +151,7 @@ const tracks = Object.fromEntries(
           {p.summary && <span class="summary">{p.summary}</span>}
         </Tag>
         {p.video && (
-          <iframe
-            class="video"
-            src={`https://www.youtube-nocookie.com/embed/${p.video}`}
-            title={`Video: ${p.summary}`}
-            loading="lazy"
-            allow="encrypted-media; picture-in-picture; web-share"
-            referrerpolicy="strict-origin-when-cross-origin"
-            allowfullscreen
-          />
+          <Video id={p.video} title={p.summary ?? p.title} />
         )}
       </div>
       );
@@ -195,6 +189,25 @@ const tracks = Object.fromEntries(
   <p class="summary"></p>
   <a class="go" href="#"></a>
 </div>
+
+<script>
+  // Phones: a box ends at its text, which wraps differently at every width, so lift a dated
+  // item inside a box up to just below the box's text rather than leave a gap above it.
+  const phone = matchMedia('(max-width: 639px)');
+  const lift = () => {
+    for (const p of document.querySelectorAll<HTMLElement>('.point[data-host]')) {
+      p.style.top = '';
+      const box = document.querySelector<HTMLElement>(`.block[data-block="${p.dataset.host}"]`);
+      if (!phone.matches || !box) continue;
+      const want = box.offsetTop + box.offsetHeight + 14;
+      if (want < p.offsetTop) p.style.top = `${want}px`;
+    }
+  };
+  lift();
+  document.fonts?.ready.then(lift);
+  phone.addEventListener('change', lift);
+  window.addEventListener('resize', lift);
+</script>
 
 <script>
   // Date readout: map the scroll position back to a day using the day heights.
@@ -400,7 +413,7 @@ const tracks = Object.fromEntries(
 
   .readout {
     position: sticky;
-    top: 0;
+    top: 24px;
     z-index: 5;
     height: 0;
   }
@@ -411,7 +424,6 @@ const tracks = Object.fromEntries(
     font-weight: 800;
     font-size: 14px;
     padding: 0.45em 8px 0.25em;
-    margin-top: 24px;
   }
   /* Phones: month over year, so it fits the 50px axis. */
   @media (max-width: 639px) {
@@ -560,9 +572,9 @@ const tracks = Object.fromEntries(
     .timeline .block strong, .timeline .point strong { font-size: 18px; }
   }
   .point > .label { display: block; }
-  .point .video { display: block; border: 0; margin-top: 12px; width: 100%; max-width: 618px; aspect-ratio: 16 / 9; background: var(--ink); }
+  .point :global(.video) { display: block; border: 0; margin-top: 12px; width: 100%; max-width: 618px; aspect-ratio: 16 / 9; background: var(--ink); }
   /* Phones: the player runs the full width of the item, past the text's indent. */
-  @media (max-width: 639px) { .point .video { width: calc(100% + 22px); max-width: none; margin-left: -22px; } }
+  @media (max-width: 639px) { .point :global(.video) { width: calc(100% + 22px); max-width: none; margin-left: -22px; } }
   /* A video item inside a block carries the block's strip down to the player's foot. */
   .point.in-block.has-video::before { content: ''; position: absolute; top: 0; bottom: 0; left: -32px; width: 18px; background: var(--host); }
   @media (max-width: 639px) { .point.in-block.has-video::before { left: -22px; } }

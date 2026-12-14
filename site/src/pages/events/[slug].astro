@@ -1,6 +1,7 @@
 ---
 import { getCollection, render } from 'astro:content';
 import Base from '../../layouts/Base.astro';
+import Video from '../../components/Video.astro';
 import { COLUMN_DAYS, dateLabel } from '../../lib/timeline';
 import { loadTimeline, meanwhile, TODAY } from '../../lib/content';
 
@@ -37,14 +38,7 @@ const KIND = { work: 'Work', conference: 'Conference', trip: 'Trip', project: 'P
       </header>
       {
         event.video && (
-          <iframe
-            class="video"
-            src={`https://www.youtube-nocookie.com/embed/${event.video}`}
-            title={`Video: ${event.summary}`}
-            allow="encrypted-media; picture-in-picture; web-share"
-            referrerpolicy="strict-origin-when-cross-origin"
-            allowfullscreen
-          />
+          <Video id={event.video} title={event.summary ?? event.title} />
         )
       }
       <div class="body">
@@ -76,7 +70,7 @@ const KIND = { work: 'Work', conference: 'Conference', trip: 'Trip', project: 'P
   .summary { font-size: 20px; margin: 0; }
   .website { margin: 8px 0 0; font-weight: 600; }
   .website a { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; }
-  .video { display: block; border: 0; width: 100%; max-width: 760px; aspect-ratio: 16 / 9; margin-bottom: 40px; background: var(--ink); }
+  :global(.video) { display: block; border: 0; width: 100%; max-width: 760px; aspect-ratio: 16 / 9; margin-bottom: 40px; background: var(--ink); }
   .body { display: flex; flex-wrap: wrap; gap: 48px; align-items: flex-start; }
   .prose { flex: 1 1 480px; border-top: 6px solid var(--fill); padding-top: 24px; }
   aside { flex: 0 1 280px; }
