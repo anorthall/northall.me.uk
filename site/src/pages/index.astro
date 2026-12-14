@@ -11,7 +11,6 @@ const geo = Object.fromEntries(BREAKPOINTS.map((bp) => [bp, layout(bp, classifie
 
 <Base title="Andrew Northall" description="An outdoor enthusiast and software engineer from the UK.">
   <div class="page">
-    <Social />
     <header class="intro">
       <div class="text">
         <h1>Andrew Northall</h1>
@@ -23,6 +22,10 @@ const geo = Object.fromEntries(BREAKPOINTS.map((bp) => [bp, layout(bp, classifie
           <a class="kind-work" href="/events/tall-ships-youth-trust/">professional crew on ocean sailing yachts</a>.
         </p>
         <p>
+          I am a full-stack engineer with a backend lean. My specialism is platform and observability, as well as AWS and
+          Linux system administration. I am a proud Individual Member of the <a class="kind-community" href="https://www.djangoproject.com/foundation/">Django Software Foundation</a>.
+        </p>
+        <p>
           I help organise <a class="kind-community" href="https://europython.eu/">EuroPython</a>,
           <a class="kind-conference" href="https://2026.djangocon.eu/">DjangoCon Europe</a>, and
           <a class="kind-community" href="https://djangolondon.com/">Django London</a>. I’ve spoken at
@@ -30,6 +33,7 @@ const geo = Object.fromEntries(BREAKPOINTS.map((bp) => [bp, layout(bp, classifie
           FOSDEM, and I operate
           <a href="/radio/">amateur radio</a> from hilltops as 2E0TIE.
         </p>
+        <Social />
       </div>
       <div class="photo">
         <img src="/images/profile.jpg" alt="Andrew smiling in a sun hat on the Great Wall of China, with green mountains behind" width="260" height="260" />
@@ -56,13 +60,15 @@ const geo = Object.fromEntries(BREAKPOINTS.map((bp) => [bp, layout(bp, classifie
   .intro {
     display: flex;
     flex-wrap: wrap-reverse;
-    align-items: flex-start;
+    align-items: flex-end; /* wrap-reverse flips the cross axis: this is the top */
     justify-content: space-between;
     gap: 32px 48px;
-    margin-top: 24px;
+    margin-top: 40px;
   }
+  .text :global(.social) { justify-content: flex-start; padding-top: 4px; margin-left: -2px; }
   .text { flex: 1 1 520px; max-width: 760px; }
-  h1 { font-size: 44px; font-weight: 800; line-height: 1; letter-spacing: -0.02em; margin: 0 0 20px; }
+  /* One line at every width: it scales down with the screen rather than wrapping. */
+  h1 { font-size: min(44px, 12vw); font-weight: 800; line-height: 1; letter-spacing: -0.02em; margin: 0 0 20px; white-space: nowrap; }
   .tag { font-size: 19px; font-weight: 600; margin: 0 0 16px; }
   .text p:not(.tag) { font-size: 17px; line-height: 1.75; margin: 0 0 14px; }
   .text a, .mark {
@@ -76,8 +82,9 @@ const geo = Object.fromEntries(BREAKPOINTS.map((bp) => [bp, layout(bp, classifie
   .photo { position: relative; width: 160px; height: 160px; flex: none; margin-right: 16px; }
   .photo::before { content: ''; position: absolute; inset: 16px -16px -16px 16px; background: var(--trip); }
   .photo img { position: relative; width: 100%; height: 100%; object-fit: cover; display: block; }
+  @media (max-width: 639px) { .photo { display: none; } }
 
-  .timeline-intro { margin-top: 72px; padding-top: 32px; border-top: 2px solid var(--ink); }
+  .timeline-intro { margin-top: 40px; padding-top: 40px; border-top: 2px solid var(--ink); }
   .timeline-intro h2 { font-size: 28px; font-weight: 800; line-height: 1.1; margin: 0 0 6px; }
   .timeline-intro p { margin: 0; color: var(--muted); font-size: 16px; }
   .legend { list-style: none; padding: 0; margin: 20px 0 0; display: flex; flex-wrap: wrap; gap: 8px 24px; font-size: 16px; }
@@ -91,10 +98,11 @@ const geo = Object.fromEntries(BREAKPOINTS.map((bp) => [bp, layout(bp, classifie
     .photo { width: 200px; height: 200px; }
   }
   @media (min-width: 1100px) {
-    .intro { margin-top: 8px; }
-    h1 { font-size: 96px; }
+    .intro { margin-top: 56px; }
+    h1 { font-size: min(96px, 7.6vw); }
     .tag { font-size: 24px; }
     .text p:not(.tag) { font-size: 19px; }
-    .photo { width: 260px; height: 260px; margin-top: 96px; }
+    /* Fill the space beside the text, as tall as the text. */
+    .photo { flex: 1 1 260px; width: auto; height: auto; min-height: 260px; align-self: stretch; margin-bottom: 16px; }
   }
 </style>

@@ -43,17 +43,20 @@ export interface PostInput {
 
 /**
  * Sizes per breakpoint, in CSS px. Heights are what each kind of item needs to fit.
- * vidW is the widest a video gets; width is the widest the timeline gets (0: no limit used).
+ * lane is the open lane's width and rail every other lane's; on phones every lane is a rail.
+ * labelFont is a rail's sideways name. vidW is the widest a video gets; width is the widest
+ * the timeline gets (0: no limit used). textW is the narrowest it gets, for fitting text.
+ * stream is the most of the timeline's width a dated item or block may take.
  */
 export const SIZES = {
-  m: { axisW: 60, lane: 22, gap: 3, gutter: 10, point: 176, head: 176, post: 340, photoPost: 500, labelFont: 13, vidW: 240, width: 0 },
-  t: { axisW: 88, lane: 42, gap: 4, gutter: 20, point: 140, head: 140, post: 300, photoPost: 400, labelFont: 16, vidW: 618, width: 1043 },
-  d: { axisW: 116, lane: 132, gap: 4, gutter: 28, point: 140, head: 140, post: 300, photoPost: 440, labelFont: 16, vidW: 618, width: 1160 },
+  m: { axisW: 60, lane: 22, rail: 22, gap: 3, gutter: 10, point: 176, head: 176, post: 340, photoPost: 500, labelFont: 13, vidW: 240, width: 0, textW: 336, stream: 1 },
+  t: { axisW: 88, lane: 182, rail: 22, gap: 4, gutter: 20, point: 140, head: 140, post: 300, photoPost: 400, labelFont: 13, vidW: 618, width: 1043, textW: 584, stream: 0.5 },
+  d: { axisW: 116, lane: 182, rail: 42, gap: 4, gutter: 28, point: 140, head: 140, post: 300, photoPost: 440, labelFont: 16, vidW: 618, width: 1160, textW: 1020, stream: 0.5 },
 } as const;
 
 /**
- * How much a column segment can show. Desktop steps down as the segment gets shorter;
- * phone and tablet have one sideways name, shown when it fits.
+ * How much a column segment can show. An open lane steps down as the segment gets shorter;
+ * a rail has one sideways name, shown when it fits.
  */
 export type Tier = 'full' | 'mid' | 'tiny' | 'narrow' | 'none';
 
@@ -65,6 +68,10 @@ const STRIP = 18;
 const BLOCK_DAY = 14;
 const MIN_SEGMENT = 22;
 const LABEL_SPACING = 36;
+/** Least space between the foot of a track and an item that starts below it and reaches under it. */
+const TRACK_GAP = 48;
+/** Space between an item's dates and its summary. */
+const SUMMARY_GAP = 6;
 /** Least space above a dated item that is not inside a block, so it never touches the item above. */
 const POINT_GAP = 24;
 /** Height of a dated item's text when a video follows it; phones wrap more, so use their full point height. */
@@ -72,6 +79,38 @@ const POINT_TEXT = { m: 0, t: 96, d: 76 } as const;
 /** Height of a block's head when it is cut to a strip above a dated item: its text, padding and the cut. */
 const SHORT_HEAD = 112;
 const POINT_PAD = 22;
+/** Dated items and blocks are no wider than this. */
+const MAX_TEXT = 640;
+/** Title size of dated items and blocks. */
+const TITLE = 20;
+/** How far a dated item inside a block sits in from the block's left edge: the strip and a gap. */
+const IN_BLOCK = STRIP + 14;
+
+/**
+ * Lines a text wraps to in a given width, breaking at spaces. Character widths are an
+ * average for Overpass; bold runs a little wider. Errs long rather than short.
+ */
+export function wrap(text: string, font: number, width: number, bold = false): number {
+  if (!text) return 0;
+  const em = font * (bold ? 0.6 : 0.54);
+  const max = Math.max(1, Math.floor(width / em));
+  let lines = 1;
+  let used = 0;
+  for (const word of text.split(/\s+/)) {
+    const len = word.length;
+    if (used === 0) used = len;
+    else if (used + 1 + len <= max) used += 1 + len;
+    else {
+      lines++;
+      used = len;
+    }
+    while (used > max) {
+      lines++;
+      used -= max;
+    }
+  }
+  return lines;
+}
 
 const DAY = 86_400_000;
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -95,7 +134,8 @@ export function dateLabel(e: Pick<EventInput, 'start' | 'end' | 'ongoing' | 'tim
 
 export type Column = EventInput & { lane: number; dates: string };
 export type Block = EventInput & { dates: string; layered: boolean };
-export type Point = EventInput & { dates: string; inBlock?: string };
+/** railOf: a track's start entry, a dated item where the track begins. */
+export type Point = EventInput & { dates: string; inBlock?: string; railOf?: string };
 
 export interface Classified {
   columns: Column[];
@@ -110,13 +150,15 @@ export function classify(events: EventInput[], today: string): Classified {
   const isColumn = (e: EventInput) => (e.end || e.ongoing) && days(e.start, e.end ?? today) > COLUMN_DAYS;
   const isPoint = (e: EventInput) => !e.end && !e.ongoing;
 
-  // Lanes: work first so it always sits next to the axis, then by start date.
-  // An event takes the lowest lane free for its whole span.
+  // Lanes: lane 0, next to the axis, is kept for work, even when no job is running.
+  // Then by start date: an event takes the lowest lane free for its whole span.
   const cols = events.filter(isColumn).sort((a, b) => Number(b.kind === 'work') - Number(a.kind === 'work') || a.start.localeCompare(b.start));
   const laneEnds: string[] = [];
   const columns = cols.map((e) => {
-    let lane = laneEnds.findIndex((end) => end < e.start);
-    if (lane === -1) lane = laneEnds.length;
+    const from = e.kind === 'work' ? 0 : 1;
+    let lane = laneEnds.findIndex((end, i) => i >= from && end < e.start);
+    if (lane === -1) lane = Math.max(laneEnds.length, from);
+    for (let i = laneEnds.length; i < lane; i++) laneEnds[i] = '';
     laneEnds[lane] = e.end ?? '9999-12-31';
     return { ...e, lane, dates: dateLabel(e, true) };
   });
@@ -129,7 +171,9 @@ export function classify(events: EventInput[], today: string): Classified {
     layered: blockEvents.slice(0, i).some((o) => o.start <= (e.end ?? today) && (o.end ?? today) >= e.start),
   }));
 
-  const points = events.filter(isPoint).map((e) => ({
+  // Every track except work gets a start entry, so its details show in the stream as well as on its rail.
+  const starts = columns.filter((col) => col.lane > 0).map(({ lane: _, dates: __, ...col }) => ({ ...col, slug: `${col.slug}--start`, railOf: col.slug }));
+  const points = [...events.filter(isPoint), ...starts].map((e) => ({
     ...e,
     dates: dateLabel(e, false),
     // Includes a block's first day: a talk on day one of a conference sits beside it.
@@ -143,11 +187,26 @@ export interface Geometry {
   total: number;
   /** Run-length day heights, [height, count], for the scrolling date in the browser. */
   runs: [number, number][];
-  columns: { slug: string; segments: { y: number; h: number; tier: Tier }[]; x: number; w: number }[];
+  /**
+   * x and w are for the default state, lane 0 open. Each segment's tier is for that state;
+   * open and rail say what it shows when its lane is open and when it is a rail.
+   */
+  columns: { slug: string; lane: number; segments: Segment[]; x: number; w: number }[];
   blocks: { slug: string; x: number; y: number; h: number; strip?: { y: number; h: number } }[];
-  points: { slug: string; x: number; y: number }[];
+  /** reach: for a track's start entry, the gap from its rail's right edge to the item, lane 0 open. */
+  points: { slug: string; x: number; y: number; reach?: number }[];
   posts: { slug: string; x: number; y: number; h: number }[];
   ticks: { key: string; label: string; y: number; year: boolean }[];
+  /** Height of a rail's name box, shared by every rail so the names start level. */
+  railText: number;
+}
+
+export interface Segment {
+  y: number;
+  h: number;
+  tier: Tier;
+  open: Tier;
+  rail: Tier;
 }
 
 export function layout(bp: Breakpoint, c: Classified, posts: PostInput[], today: string, first: string): Geometry {
@@ -161,17 +220,13 @@ export function layout(bp: Breakpoint, c: Classified, posts: PostInput[], today:
     if (i >= 0 && i < n) H[i] = Math.max(H[i], h);
   };
   grow(0, TOP);
-  for (const b of c.blocks) {
-    for (let i = end(b); i <= ix(b.start); i++) grow(i, BLOCK_DAY);
-    // A block with a dated item inside is cut to a strip above it, so its head only
-    // needs to fit its own text, not the full head height.
-    const inside = c.points.filter((p) => p.inBlock === b.slug).map((p) => ix(p.start));
-    if (inside.length && bp !== 'm') {
-      const above = Math.max(...inside) - end(b);
-      grow(end(b), Math.max(BLOCK_DAY, SHORT_HEAD - (above - 1) * BLOCK_DAY));
-    } else grow(end(b), z.head);
-  }
-  const laneX = (lane: number) => z.axisW + 8 + lane * (z.lane + z.gap);
+  // Lane 0 starts open; every other lane is a rail. On phones lane and rail are the same.
+  const laneW = (lane: number) => (lane === 0 ? z.lane : z.rail);
+  const laneX = (lane: number) => {
+    let x = z.axisW + 8;
+    for (let i = 0; i < lane; i++) x += laneW(i) + z.gap;
+    return x;
+  };
   // Left edge of the free space beside whatever columns run between days a and b.
   const freeX = (a: number, b: number) => {
     let top = -1;
@@ -183,58 +238,118 @@ export function layout(bp: Breakpoint, c: Classified, posts: PostInput[], today:
   const blockX = (b: Block) => freeX(end(b), ix(b.start));
   const pointX = (p: Point) => {
     const host = c.blocks.find((b) => b.slug === p.inBlock);
-    return host ? blockX(host) + STRIP + 14 : freeX(ix(p.start), ix(p.start));
+    return host ? blockX(host) + IN_BLOCK : freeX(ix(p.start), ix(p.start));
   };
+
+  // Block heads: padding, then title, dates and summary at 15px with 1.3 line height.
+  for (const b of c.blocks) {
+    for (let i = end(b); i <= ix(b.start); i++) grow(i, BLOCK_DAY);
+    const avail = Math.min(MAX_TEXT, z.textW * z.stream, z.textW - blockX(b)) - 36 - (b.layered ? 22 : 0);
+    const text = 24 + wrap(b.title, TITLE, avail, true) * TITLE * 1.3 + 19.5 * (wrap(b.dates, 15, avail, true) + wrap(b.summary, 15, avail)) + (b.summary ? SUMMARY_GAP : 0);
+    const span = ix(b.start) - end(b);
+    // A block with a dated item inside is cut to a strip above it, so its head only
+    // needs to fit its own text, not the full head height.
+    const inside = c.points.filter((p) => p.inBlock === b.slug).map((p) => ix(p.start));
+    if (inside.length) {
+      const above = Math.max(...inside) - end(b);
+      grow(end(b), Math.max(BLOCK_DAY, Math.max(SHORT_HEAD, text + 18) - (above - 1) * BLOCK_DAY));
+    } else grow(end(b), Math.max(BLOCK_DAY, text + 3 - span * BLOCK_DAY));
+  }
 
   // A talk recording adds a 16:9 player under the text, as wide as the space allows.
   // Its text-and-player height is kept, so a block's strip can stop at the player's foot.
   const videoFoot = new Map<string, number>();
   for (const p of c.points) {
+    // Fit the wrapped text: the title, then dates and summary at 15px.
+    const avail = Math.min(MAX_TEXT, z.textW * z.stream, z.textW - pointX(p)) - POINT_PAD - (p.inBlock ? IN_BLOCK : 0);
+    const text = wrap(p.title, TITLE, avail, true) * TITLE * 1.35 + wrap(p.dates, 15, avail, true) * 20.3 + wrap(p.summary, 15, avail) * 20.3 + (p.summary ? SUMMARY_GAP : 0);
     if (!p.video) {
-      grow(ix(p.start), z.point);
+      grow(ix(p.start), Math.max(z.point, text + POINT_GAP));
       continue;
     }
-    const w = z.width ? Math.min(z.vidW, z.width - pointX(p) - POINT_PAD) : z.vidW;
-    const foot = (bp === 'm' ? z.point : POINT_TEXT[bp]) + 12 + Math.round((w * 9) / 16);
+    const w = z.width ? Math.min(z.vidW, z.width * z.stream - POINT_PAD - (p.inBlock ? IN_BLOCK : 0), z.width - pointX(p) - POINT_PAD) : z.vidW;
+    const foot = (bp === 'm' ? z.point : Math.max(POINT_TEXT[bp], text)) + 12 + Math.round((w * 9) / 16);
     videoFoot.set(p.slug, foot);
     // Inside a block the strip ends at the player; elsewhere leave the usual gap.
     grow(ix(p.start), foot + (p.inBlock ? 12 : POINT_GAP));
   }
-  for (const p of posts) grow(ix(p.date), p.banner ? z.photoPost : z.post);
-  for (const p of c.points) if (!p.inBlock) grow(ix(p.start) - 1, POINT_GAP);
+  // Posts sit beside the tracks, like dated items. Fit the wrapped title and summary;
+  // a photo gets at least 200px under them.
+  const postX = (p: PostInput) => freeX(ix(p.date), ix(p.date));
+  const postH = (p: PostInput) => {
+    const avail = Math.min(MAX_TEXT, z.textW * z.stream, z.textW - postX(p)) - POINT_PAD;
+    const font = bp === 'm' ? 26 : p.banner ? 32 : 36;
+    const text = 36 + 21 + 6 + wrap(p.title, font, avail, true) * font * 1.1 + 6 + wrap(p.summary, 17, avail) * 23.8;
+    return p.banner ? Math.max(z.photoPost, text + 14 + 200) : Math.max(z.post, text + 12);
+  };
+  for (const p of posts) grow(ix(p.date), postH(p));
+  for (const p of [...c.points.map((x) => (x.inBlock ? undefined : x.start)), ...posts.map((x) => x.date)]) if (p) grow(ix(p) - 1, POINT_GAP);
+
+  // An open lane shows its track's title, dates, summary and website at the top of the
+  // track. Where a track would show all that, make it tall enough for every line.
+  if (bp !== 'm') {
+    const avail = z.lane - 24;
+    for (const col of c.columns) {
+      const text = 36 + 19.5 * (wrap(col.title, 15, avail, true) + wrap(col.dates, 15, avail, true) + wrap(col.summary, 15, avail)) + 17 + (col.url ? 28 : 0) + 8;
+      let h = -3;
+      for (let i = end(col); i <= ix(col.start); i++) h += H[i];
+      if (h >= 140 && h < text) H[end(col)] += text - h;
+    }
+  }
+
+  // Every month with a dated item, block or post always gets its month label.
+  const at = (i: number) => new Date(Date.parse(today) - i * DAY);
+  const tickOffset = new Map<number, number>();
+  const mark = (day: number, off: number) => tickOffset.set(day, Math.min(tickOffset.get(day) ?? off, off));
+  for (const p of c.points) mark(ix(p.start), 5);
+  for (const b of c.blocks) mark(end(b), 25);
+  for (const p of posts) mark(ix(p.date), 28);
+  const boundaries: number[] = [];
+  for (let i = 1; i < n; i++) if (at(i - 1).getUTCMonth() !== at(i).getUTCMonth()) boundaries.push(i);
+  const firstLabelled = new Map<number, number>();
+  boundaries.forEach((i, k) => {
+    const next = boundaries[k + 1] ?? n;
+    for (let e = i; e < next; e++) {
+      if (!tickOffset.has(e)) continue;
+      firstLabelled.set(i, e);
+      break;
+    }
+  });
 
   const Y = [0];
   H.forEach((h, i) => Y.push(Y[i] + h));
+  const boundaryY = (i: number) => Y[i];
 
-  // Columns stop at each post and pick up again after it.
-  const cuts = posts.map((p) => ix(p.date)).sort((a, b) => a - b);
+  // Tops of everything in the stream, to keep a track's foot clear of whatever starts below it.
+  const tops = [
+    ...c.blocks.map((b) => ({ day: end(b), x: blockX(b) })),
+    ...c.points.map((p) => ({ day: ix(p.start), x: pointX(p) })),
+    ...posts.map((p) => ({ day: ix(p.date), x: postX(p) })),
+  ];
   const columns = c.columns.map((col) => {
     const segments: Geometry['columns'][number]['segments'] = [];
     const last = ix(col.start);
     const add = (from: number, to: number) => {
-      const h = Y[to] - Y[from] - (cuts.includes(to) ? 0 : 3);
+      let h = Y[to] - Y[from] - 3;
+      // An item that starts after the track ends and reaches under it gets a clear gap above it.
+      const right = laneX(col.lane) + laneW(col.lane);
+      for (const t of tops) if (t.day >= to && t.x < right) h = Math.min(h, Y[t.day] - TRACK_GAP - Y[from]);
       if (h <= 0) return;
-      // Too short for a label, e.g. a sliver between two posts: draw nothing. It stays in
-      // the list, with no height, so segment numbers still match across breakpoints.
+      // Too short for a label: draw nothing. It stays in the list, with no height, so
+      // segment numbers still match across breakpoints.
       if (h < MIN_SEGMENT) {
-        segments.push({ y: Y[from], h: 0, tier: 'none' });
+        segments.push({ y: Y[from], h: 0, tier: 'none', open: 'none', rail: 'none' });
         return;
       }
-      const name = bp === 'd' ? col.title : col.short ?? col.title;
-      let tier: Tier;
-      if (bp === 'd') tier = h >= 140 ? 'full' : h >= 56 ? 'mid' : h >= 22 ? 'tiny' : 'none';
-      else tier = h >= name.length * z.labelFont * 0.58 + 24 ? 'narrow' : 'none';
-      segments.push({ y: Y[from], h, tier });
+      const name = col.short ?? col.title;
+      // Desktop rails also show the dates, at 13px, under the name.
+      const rail: Tier = h >= Math.max(name.length * z.labelFont, bp === 'd' ? col.dates.length * 13 : 0) * 0.58 + 48 ? 'narrow' : 'none';
+      // Phones have no open lane.
+      const open: Tier = bp === 'm' ? 'none' : h >= 140 ? 'full' : h >= 56 ? 'mid' : 'tiny';
+      segments.push({ y: Y[from], h, tier: bp !== 'm' && col.lane === 0 ? open : rail, open, rail });
     };
-    let a = end(col);
-    for (const cut of cuts) {
-      if (cut >= a && cut <= last) {
-        add(a, cut);
-        a = cut + 1;
-      }
-    }
-    add(a, last + 1);
-    return { slug: col.slug, segments, x: laneX(col.lane), w: z.lane };
+    add(end(col), last + 1);
+    return { slug: col.slug, lane: col.lane, segments, x: laneX(col.lane), w: laneW(col.lane) };
   });
 
   const blocks = c.blocks.map((b) => {
@@ -258,26 +373,28 @@ export function layout(bp: Breakpoint, c: Classified, posts: PostInput[], today:
   });
 
   const points = c.points.map((p) => {
-    return { slug: p.slug, x: pointX(p), y: Y[ix(p.start)] };
+    const rail = c.columns.find((col) => col.slug === p.railOf);
+    const reach = rail ? pointX(p) - laneX(rail.lane) - laneW(rail.lane) : undefined;
+    return { slug: p.slug, x: pointX(p), y: Y[ix(p.start)], reach };
   });
 
-  const postGeo = posts.map((p) => ({ slug: p.slug, x: laneX(0), y: Y[ix(p.date)], h: p.banner ? z.photoPost : z.post }));
+  const postGeo = posts.map((p) => ({ slug: p.slug, x: postX(p), y: Y[ix(p.date)], h: postH(p) }));
 
-  // Axis labels: years first, then post days, then months wherever there is room.
+  // Axis labels: years, then months: always for a month with something in it, elsewhere wherever there is room.
   const ticks: Geometry['ticks'] = [];
-  const at = (i: number) => new Date(Date.parse(today) - i * DAY);
   for (let i = 1; i < n; i++) {
     const d = at(i);
-    if (d.getUTCMonth() === 11 && d.getUTCDate() === 31) ticks.push({ key: `y${d.getUTCFullYear()}`, label: String(d.getUTCFullYear()), y: Y[i], year: true });
+    if (d.getUTCMonth() === 11 && d.getUTCDate() === 31) ticks.push({ key: `y${d.getUTCFullYear()}`, label: String(d.getUTCFullYear()), y: boundaryY(i), year: true });
   }
-  for (const p of posts) {
-    const d = at(ix(p.date));
-    ticks.push({ key: `p${p.slug}`, label: `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}`, y: Y[ix(p.date)] + 28, year: false });
-  }
-  for (let i = 1; i < n; i++) {
-    const d = at(i);
-    if (at(i - 1).getUTCMonth() !== d.getUTCMonth() && Y[i] > 72 && ticks.every((t) => Math.abs(t.y - Y[i]) >= LABEL_SPACING)) {
-      ticks.push({ key: `m${d.getUTCFullYear()}-${d.getUTCMonth()}`, label: MONTHS[d.getUTCMonth()], y: Y[i], year: false });
+  // Required months first, so the optional ones keep clear of them.
+  for (const required of [true, false]) {
+    for (const i of boundaries) {
+      const d = at(i);
+      const y = boundaryY(i);
+      // December's boundary already carries the year.
+      if (firstLabelled.has(i) !== required || (d.getUTCMonth() === 11 && d.getUTCDate() === 31)) continue;
+      const room = required ? y > 40 : y > 72 && ticks.every((t) => Math.abs(t.y - y) >= LABEL_SPACING);
+      if (room) ticks.push({ key: `m${d.getUTCFullYear()}-${d.getUTCMonth()}`, label: MONTHS[d.getUTCMonth()], y, year: false });
     }
   }
 
@@ -288,5 +405,8 @@ export function layout(bp: Breakpoint, c: Classified, posts: PostInput[], today:
     else runs.push([h, 1]);
   }
 
-  return { total: Math.ceil(Y[n]), runs, columns, blocks, points, posts: postGeo, ticks };
+  // Rail names all start the same distance down, so the longest one sets it.
+  const railText = Math.max(0, ...c.columns.map((col) => Math.max((col.short ?? col.title).length * z.labelFont, bp === 'd' ? col.dates.length * 13 : 0) * 0.58)) + 36;
+
+  return { total: Math.ceil(Y[n]), runs, columns, blocks, points, posts: postGeo, ticks, railText };
 }

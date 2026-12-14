@@ -2,7 +2,11 @@
 /**
  * The timeline. Layout runs once per breakpoint at build time; each element carries
  * its position for all three as CSS variables, and a media query picks the set.
- * The only script is the date readout that follows the scroll.
+ *
+ * Tracks (columns) sit in lanes. On tablet and desktop one lane is open and the rest are
+ * narrow rails; the layout assumes lane 0, work, is open, which is also the no-script state.
+ * On phones every lane is a rail, and tapping one opens a bottom sheet with its details.
+ * Two scripts: the date readout that follows the scroll, and the lanes and sheet.
  */
 import { BREAKPOINTS, formatDay, type Classified, type Geometry, type PostInput } from '../lib/timeline';
 
@@ -28,13 +32,24 @@ const columnGeo = (slug: string) => (g: Geometry) => byKey(g.columns, slug)!;
 const tickKeys = [...new Set(BREAKPOINTS.flatMap((bp) => geo[bp].ticks.map((t) => t.key)))];
 const tick = (key: string) => (g: Geometry) => g.ticks.find((t) => t.key === key);
 const runs = Object.fromEntries(BREAKPOINTS.map((bp) => [bp, geo[bp].runs]));
-/** An event links to its own page if it has one, else to its website, else nowhere. */
-const eventHref = (e: { slug: string; linked?: boolean; url?: string }) => (e.linked ? `/events/${e.slug}/` : e.url);
+/** An event links to its own page if it has one, else to its website, else nowhere. A start entry links as its track. */
+const eventHref = (e: { slug: string; railOf?: string; linked?: boolean; url?: string }) => (e.linked ? `/events/${e.railOf ?? e.slug}/` : e.url);
 const tag = (e: { linked?: boolean; url?: string }) => (eventHref({ slug: '', ...e }) ? 'a' : 'div');
+/** A website as its bare host: "caves.org". */
+const host = (url?: string) => (url ? new URL(url).hostname.replace(/^www\./, '') : undefined);
+const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const tracks = Object.fromEntries(
+  c.columns.map((col) => [
+    col.slug,
+    { title: col.title, dates: col.dates, summary: col.summary, kind: col.kind, url: col.url, host: host(col.url), page: col.linked ? `/events/${col.slug}/` : undefined },
+  ]),
+);
 ---
 
-<div class="timeline" style={vars('total', (g) => g.total)} data-today={today} data-runs={JSON.stringify(runs)}>
-  <div class="readout" aria-hidden="true"><span class="centred" data-readout>{today}</span></div>
+<div class="timeline" style={vars('total', (g) => g.total) + vars('rail-text', (g) => g.railText)} data-today={today} data-runs={JSON.stringify(runs)} data-tracks={JSON.stringify(tracks)}>
+  <div class="readout" aria-hidden="true">
+    <span class="centred" data-readout><span>{months[Number(today.slice(5, 7)) - 1]}</span> <span>{today.slice(0, 4)}</span></span>
+  </div>
 
   <ol class="axis" aria-hidden="true">
     {
@@ -42,7 +57,7 @@ const tag = (e: { linked?: boolean; url?: string }) => (eventHref({ slug: '', ..
         const t = BREAKPOINTS.map((bp) => tick(key)(geo[bp])).find(Boolean)!;
         const shown = BREAKPOINTS.filter((bp) => tick(key)(geo[bp])).map((bp) => `on-${bp}`).join(' ');
         return (
-          <li class:list={['tick', shown, { year: t.year }]} style={vars('y', (g) => tick(key)(g)?.y)}>
+          <li class:list={['tick', shown, { year: t.year, month: /^[my]/.test(key) }]} style={vars('y', (g) => tick(key)(g)?.y)}>
             <span class="centred">{t.label}</span>
           </li>
         );
@@ -56,14 +71,17 @@ const tag = (e: { linked?: boolean; url?: string }) => (eventHref({ slug: '', ..
       const Tag = tag(col);
       return segs.map((_, i) => {
         const seg = (g: Geometry) => columnGeo(col.slug)(g).segments[i];
-        const tiers = BREAKPOINTS.map((bp) => `tier-${bp}-${seg(geo[bp])?.tier ?? 'none'}`).join(' ');
+        const tiers = BREAKPOINTS.flatMap((bp) => [`open-${bp}-${seg(geo[bp])?.open ?? 'none'}`, `rail-${bp}-${seg(geo[bp])?.rail ?? 'none'}`]).join(' ');
+        const href = eventHref(col);
         return (
           <Tag
-            href={eventHref(col)}
-            class:list={['column', `kind-${col.kind}`, tiers]}
+            href={href}
+            class:list={['column', `kind-${col.kind}`, tiers, { open: col.lane === 0 }]}
+            data-lane={col.lane}
+            data-track={col.slug}
             style={vars('x', (g) => columnGeo(col.slug)(g).x) + vars('w', (g) => columnGeo(col.slug)(g).w) + vars('y', (g) => seg(g)?.y) + vars('h', (g) => seg(g)?.h)}
             aria-hidden={i > 0 ? 'true' : undefined}
-            tabindex={i > 0 && eventHref(col) ? -1 : undefined}
+            tabindex={i > 0 ? (href ? -1 : undefined) : href ? undefined : 0}
           >
             <span class="wide">
               <span class="head">
@@ -72,13 +90,14 @@ const tag = (e: { linked?: boolean; url?: string }) => (eventHref({ slug: '', ..
               </span>
               <span class="rule" />
               <span class="summary">{col.summary}</span>
+              {col.url && <span class="host">{host(col.url)}</span>}
             </span>
             <span class="mid">
               <strong>{col.title}</strong>
               <span class="dates">{col.dates}</span>
             </span>
             <span class="tiny centred">{col.title}</span>
-            <span class="narrow centred">{col.short ?? col.title}</span>
+            <span class="narrow centred"><span class="name">{col.short ?? col.title}</span><span class="rail-dates">{col.dates}</span></span>
           </Tag>
         );
       });
@@ -112,7 +131,11 @@ const tag = (e: { linked?: boolean; url?: string }) => (eventHref({ slug: '', ..
     c.points.map((p) => {
       const Tag = tag(p);
       return (
-      <div class:list={['point', `kind-${p.kind}`]} style={box((g) => byKey(g.points, p.slug))}>
+      <div
+        class:list={['point', `kind-${p.kind}`, { start: p.railOf, 'in-block': p.inBlock }]}
+        data-lane={c.columns.find((col) => col.slug === p.railOf)?.lane}
+        style={box((g) => byKey(g.points, p.slug)) + vars('reach', (g) => byKey(g.points, p.slug)?.reach)}
+      >
         <Tag class="label" href={eventHref(p)}>
           <span class="mark" aria-hidden="true" />
           <strong>{p.title}</strong>
@@ -138,10 +161,11 @@ const tag = (e: { linked?: boolean; url?: string }) => (eventHref({ slug: '', ..
   {
     posts.map((p) => (
       <article id={`post-${p.slug}`} class:list={['post', { photo: p.banner }]} style={box((g) => byKey(g.posts, p.slug))}>
+        <span class="mark" aria-hidden="true" />
         <a href={`/posts/${p.slug}/`}>
+          <span class="meta"><span class="badge centred">Post</span><time datetime={p.date}>{formatDay(p.date)}</time></span>
           {p.banner && <img src={p.banner} alt="" loading="lazy" />}
           <span class="text">
-            <time datetime={p.date}>{formatDay(p.date)}</time>
             <strong>{p.title}</strong>
             <span class="summary">{p.summary}</span>
           </span>
@@ -149,6 +173,21 @@ const tag = (e: { linked?: boolean; url?: string }) => (eventHref({ slug: '', ..
       </article>
     ))
   }
+</div>
+
+<div class="sheet" role="dialog" aria-labelledby="sheet-title" hidden>
+  <div class="sheet-row">
+    <span class="swatch" aria-hidden="true"></span>
+    <div class="sheet-head">
+      <h3 id="sheet-title"></h3>
+      <span class="dates"></span>
+    </div>
+    <button type="button" class="close" aria-label="Close">
+      <svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18"><path d="M2 2l14 14M16 2L2 16" stroke="currentColor" stroke-width="2.5" /></svg>
+    </button>
+  </div>
+  <p class="summary"></p>
+  <a class="go" href="#"></a>
 </div>
 
 <script>
@@ -172,7 +211,9 @@ const tag = (e: { linked?: boolean; url?: string }) => (eventHref({ slug: '', ..
         day += n;
       }
       const d = new Date(today - day * 86_400_000);
-      out.textContent = `${months[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
+      const [month, year] = out.children;
+      month.textContent = months[d.getUTCMonth()];
+      year.textContent = String(d.getUTCFullYear());
     };
     let queued = false;
     const onScroll = () => {
@@ -189,15 +230,151 @@ const tag = (e: { linked?: boolean; url?: string }) => (eventHref({ slug: '', ..
   }
 </script>
 
+<script>
+  // Lanes and sheet. Presentation only: without this, lane 0 stays open and tracks are plain links.
+  const root = document.querySelector<HTMLElement>('.timeline');
+  const sheet = document.querySelector<HTMLElement>('.sheet');
+  if (root && sheet) {
+    type Track = { title: string; dates: string; summary: string; kind: string; url?: string; host?: string; page?: string };
+    const tracks = JSON.parse(root.dataset.tracks!) as Record<string, Track>;
+    const wide = matchMedia('(min-width: 640px)');
+    const columns = [...root.querySelectorAll<HTMLElement>('.column')];
+    const starts = [...root.querySelectorAll<HTMLElement>('.point.start')];
+    const columnOf = (t: EventTarget | null) => (t instanceof Element ? t.closest<HTMLElement>('.column') : null);
+    const laneOf = (el: HTMLElement) => Number(el.dataset.lane);
+
+    // Tablet and desktop: one lane open. Opening lane k narrows lane 0 and slides lanes 1..k left.
+    let open = 0;
+    const openLane = (k: number) => {
+      if (k === open) return;
+      open = k;
+      for (const el of columns) {
+        const lane = laneOf(el);
+        el.classList.toggle('open', lane === k);
+        el.classList.toggle('shift', lane >= 1 && lane <= k);
+      }
+      // A start entry's bar stretches to its rail when that rail has slid left.
+      for (const el of starts) el.classList.toggle('reach', laneOf(el) < k);
+    };
+    // When the open lane scrolls out of view, open the leftmost lane still on screen.
+    const onScreen = (el: HTMLElement) => {
+      const r = el.getBoundingClientRect();
+      return r.height > 0 && r.bottom > 0 && r.top < innerHeight;
+    };
+    let queued = false;
+    addEventListener(
+      'scroll',
+      () => {
+        if (queued || !wide.matches) return;
+        queued = true;
+        requestAnimationFrame(() => {
+          queued = false;
+          const visible = columns.filter(onScreen);
+          if (visible.length && !visible.some((el) => laneOf(el) === open)) openLane(Math.min(...visible.map(laneOf)));
+        });
+      },
+      { passive: true },
+    );
+    // The lane that was open when the press began: pressing a link focuses it, which opens its
+    // lane before the click arrives, and that click should open the lane, not follow the link.
+    let openAtPress = 0;
+    root.addEventListener('pointerdown', () => (openAtPress = open));
+    // pointermove, not pointerover: a lane sliding under a resting pointer must not open itself.
+    root.addEventListener('pointermove', (e) => {
+      const col = columnOf(e.target);
+      if (wide.matches && col && e.pointerType === 'mouse') openLane(laneOf(col));
+    });
+    root.addEventListener('focusin', (e) => {
+      const col = columnOf(e.target);
+      if (wide.matches && col) openLane(laneOf(col));
+    });
+
+    // Phones: a rail opens a bottom sheet with the track's details.
+    const title = sheet.querySelector<HTMLElement>('#sheet-title')!;
+    const dates = sheet.querySelector<HTMLElement>('.dates')!;
+    const summary = sheet.querySelector<HTMLElement>('.summary')!;
+    const go = sheet.querySelector<HTMLAnchorElement>('.go')!;
+    const close = sheet.querySelector<HTMLButtonElement>('.close')!;
+    let shown: string | null = null;
+    const first = (slug: string) => root.querySelector<HTMLElement>(`.column[data-track="${slug}"]`);
+    const show = (slug: string) => {
+      const t = tracks[slug];
+      shown = slug;
+      sheet.className = `sheet kind-${t.kind}`;
+      title.textContent = t.title;
+      dates.textContent = t.dates;
+      summary.textContent = t.summary;
+      summary.hidden = !t.summary;
+      // The button goes to the track's own website if it has one, else to its page.
+      const main = t.url ?? t.page;
+      go.hidden = !main;
+      if (main) {
+        go.href = main;
+        go.textContent = t.url ? t.host! : 'Read more';
+      }
+      root.classList.add('picking');
+      for (const el of columns) el.classList.toggle('picked', el.dataset.track === slug);
+      sheet.hidden = false;
+      close.focus({ preventScroll: true });
+    };
+    const hide = () => {
+      if (!shown) return;
+      const back = first(shown);
+      shown = null;
+      sheet.hidden = true;
+      root.classList.remove('picking');
+      for (const el of columns) el.classList.remove('picked');
+      back?.focus({ preventScroll: true });
+    };
+
+    root.addEventListener('click', (e) => {
+      const col = columnOf(e.target);
+      if (!col) return;
+      if (!wide.matches) {
+        e.preventDefault();
+        if (shown === col.dataset.track) hide();
+        else show(col.dataset.track!);
+        return;
+      }
+      // A keyboard click (detail 0) comes after focus has opened the lane: follow the link.
+      const before = e.detail === 0 ? open : openAtPress;
+      if (laneOf(col) !== before) {
+        e.preventDefault();
+        openLane(laneOf(col));
+      }
+    });
+    // Tracks with no link are focusable boxes; Enter or Space acts as a click.
+    root.addEventListener('keydown', (e) => {
+      const col = columnOf(e.target);
+      if (col && col.tagName !== 'A' && (e.key === 'Enter' || e.key === ' ')) {
+        e.preventDefault();
+        col.click();
+      }
+    });
+    close.addEventListener('click', hide);
+    document.addEventListener('click', (e) => {
+      if (shown && e.target instanceof Node && !sheet.contains(e.target) && !columnOf(e.target)) hide();
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') hide();
+    });
+    wide.addEventListener('change', hide);
+  }
+</script>
+
 <style>
   .timeline {
     --total: var(--total-m);
+    --rail-text: var(--rail-text-m);
     --x: var(--x-m);
+    --gutter: 10px;
     position: relative;
     height: var(--total);
     margin-top: 40px;
   }
-  .timeline > *:not(.readout, .axis, h2),
+  @media (min-width: 640px) { .timeline { --lane: 182px; --rail: 22px; --gutter: 20px; } }
+  @media (min-width: 1100px) { .timeline { --lane: 182px; --rail: 42px; --gutter: 28px; } }
+  .timeline > *:not(.readout, .axis),
   .tick {
     position: absolute;
     top: var(--y);
@@ -205,14 +382,14 @@ const tag = (e: { linked?: boolean; url?: string }) => (eventHref({ slug: '', ..
     height: var(--h);
     width: var(--w);
   }
-  .timeline * { --y: var(--y-m); --h: var(--h-m); --x: var(--x-m); --w: var(--w-m); }
+  .timeline * { --y: var(--y-m); --h: var(--h-m); --x: var(--x-m); --w: var(--w-m); --reach: var(--reach-m); }
   @media (min-width: 640px) {
-    .timeline { --total: var(--total-t); }
-    .timeline * { --y: var(--y-t); --h: var(--h-t); --x: var(--x-t); --w: var(--w-t); }
+    .timeline { --total: var(--total-t); --rail-text: var(--rail-text-t); }
+    .timeline * { --y: var(--y-t); --h: var(--h-t); --x: var(--x-t); --w: var(--w-t); --reach: var(--reach-t); }
   }
   @media (min-width: 1100px) {
-    .timeline { --total: var(--total-d); }
-    .timeline * { --y: var(--y-d); --h: var(--h-d); --x: var(--x-d); --w: var(--w-d); }
+    .timeline { --total: var(--total-d); --rail-text: var(--rail-text-d); }
+    .timeline * { --y: var(--y-d); --h: var(--h-d); --x: var(--x-d); --w: var(--w-d); --reach: var(--reach-d); }
   }
 
   .readout {
@@ -221,27 +398,39 @@ const tag = (e: { linked?: boolean; url?: string }) => (eventHref({ slug: '', ..
     z-index: 5;
     height: 0;
   }
-  .readout span {
+  .readout > span {
     display: inline-block;
     background: var(--ink);
     color: var(--ground);
     font-weight: 800;
     font-size: 14px;
     padding: 0.45em 8px 0.25em;
-    margin-top: 12px;
+    margin-top: 24px;
+  }
+  /* Phones: month over year, so it fits the 60px axis. */
+  @media (max-width: 639px) {
+    .readout > span { font-size: 13px; }
+    .readout > span > span { display: block; }
   }
 
   .axis { list-style: none; margin: 0; padding: 0; }
-  .tick { left: 0; font-size: 13px; color: var(--muted); display: none; transform: translateY(-50%); }
+  /* Centred on the divider: Overpass sits high in its line, so a little below half. */
+  .tick { left: 0; font-size: 13px; color: var(--muted); display: none; transform: translateY(calc(-50% + 0.12em)); }
+  /* Month and year labels carry a divider running from the label to the edge of the axis,
+     level with the label's middle (the li sits 0.12em low, so the line moves back up). */
+  .tick { align-items: center; gap: 10px; width: 48px; }
+  .tick.month::after { content: ''; flex: 1; height: 1px; background: var(--rule); }
+  @media (min-width: 640px) { .tick { width: 76px; } }
+  @media (min-width: 1100px) { .tick { width: 104px; } }
   .tick.year { color: var(--ink); font-weight: 800; font-size: 16px; }
-  .tick.on-m { display: block; }
+  .tick.on-m { display: flex; }
   @media (min-width: 640px) {
     .tick { display: none; font-size: 15px; }
-    .tick.on-t { display: block; }
+    .tick.on-t { display: flex; }
   }
   @media (min-width: 1100px) {
     .tick.on-t:not(.on-d) { display: none; }
-    .tick.on-d { display: block; }
+    .tick.on-d { display: flex; }
   }
 
   a { text-decoration: none; color: inherit; }
@@ -249,80 +438,130 @@ const tag = (e: { linked?: boolean; url?: string }) => (eventHref({ slug: '', ..
   .dates { font-weight: 600; display: block; }
   .summary { display: block; }
 
+  /* clip, not hidden: hidden would make each column a scroll box and stop the rail names sticking. */
   .column {
     background: var(--fill);
     color: var(--on);
-    overflow: hidden;
+    overflow: clip;
     display: flex;
   }
-  .column .wide { display: none; padding: 12px; font-size: 15px; line-height: 1.3; }
-  /* Room for a three-line title and the dates, so the rules line up across columns. */
-  .column .head { display: block; min-height: calc(4 * 1.3em); }
+  /* Open-lane text keeps the open width while the lane widens, so it does not reflow,
+     and sticks to the top of the screen while its segment scrolls past. */
+  .column .wide { display: none; flex: none; width: var(--lane); padding: 24px 12px 12px; font-size: 15px; line-height: 1.3; align-self: flex-start; position: sticky; top: 0; }
+  .column .head { display: block; }
   .column .rule { display: block; height: 1px; background: currentColor; opacity: 0.5; margin: 8px 0; }
+  .column .host { display: block; font-weight: 600; margin-top: 8px; }
+  /* A rail's sideways name, at the top of the segment and kept in view while scrolling. */
   .column .narrow {
     display: none;
     writing-mode: vertical-rl;
     transform: rotate(180deg);
     font-weight: 800;
     font-size: 13px;
-    padding: 12px 0;
-    padding-top: 0;
-    padding-right: 0.2em;
-    align-self: flex-end;
+    /* 24px above the name and 12px below, so a sticky name stops short of the segment's foot.
+       Rotated, so CSS top is the foot and bottom is the top. */
+    padding: 12px 0.2em 24px 0;
+    /* One height for every rail, names starting at its foot, so they all start level.
+       A segment too short for that gets a box that just fits. */
+    height: min(var(--rail-text), var(--h));
+    align-self: flex-start;
+    position: sticky;
+    top: 56px;
     margin: 0 auto;
   }
-  .column .mid { display: none; padding: 10px 10px 0; font-size: 15px; line-height: 1.2; min-width: 0; }
+  .column .name { display: block; }
+  /* A rail's dates, under its name: desktop only, where the rail is wide enough for two lines. */
+  .column .rail-dates { display: none; font-size: 12px; font-weight: 600; margin-block-start: 6px; }
+  .column .mid { display: none; flex: none; width: var(--lane); padding: 10px 10px 0; font-size: 15px; line-height: 1.2; }
   .column .mid strong, .column .tiny { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .column .tiny { display: none; align-self: center; padding-inline: 10px; font-size: 13px; font-weight: 800; min-width: 0; }
-  @media (max-width: 639px) { .column.tier-m-narrow .narrow { display: block; } }
+  .column .tiny { display: none; flex: none; width: var(--lane); align-self: center; padding-inline: 10px; font-size: 13px; font-weight: 800; }
+  @media (max-width: 639px) {
+    .column.rail-m-narrow .narrow { display: block; }
+    .timeline.picking .column:not(.picked) { opacity: 0.3; }
+  }
+  @media (min-width: 640px) {
+    .timeline .column { width: var(--rail); transition: width 150ms, transform 150ms; }
+    .timeline .column.open { width: var(--lane); }
+    .timeline .column.shift { transform: translateX(calc(var(--rail) - var(--lane))); }
+    .column .narrow { top: 0; }
+  }
   @media (min-width: 640px) and (max-width: 1099px) {
-    .column .narrow { font-size: 16px; }
-    .column.tier-t-narrow .narrow { display: block; }
+    .column .host { font-size: 13px; }
+    .column.open.open-t-full .wide, .column.open.open-t-mid .mid, .column.open.open-t-tiny .tiny { display: block; }
+    .column:not(.open).rail-t-narrow .narrow { display: block; }
   }
   @media (min-width: 1100px) {
-    .column.tier-d-full .wide, .column.tier-d-mid .mid { display: block; }
-    .column.tier-d-tiny .tiny { display: block; }
+    .column .narrow { font-size: 16px; }
+    .column .rail-dates { display: block; font-size: 13px; }
+    .column.open.open-d-full .wide, .column.open.open-d-mid .mid, .column.open.open-d-tiny .tiny { display: block; }
+    .column:not(.open).rail-d-narrow .narrow { display: block; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .timeline .column { transition: none; }
   }
 
   .block, .point { right: 0; width: auto !important; }
   .block {
     background: var(--fill);
     color: var(--on);
-    padding: 12px 14px;
+    padding: 12px 14px 12px 22px;
     font-size: 15px;
     line-height: 1.3;
     overflow: hidden;
   }
   .block.layered { margin-left: 22px; box-shadow: -3px 0 0 var(--ground); }
+  .block.kind-conference { max-width: 640px; }
+  /* Tablet and desktop: dated items and blocks take at most half the timeline's width. */
+  @media (min-width: 640px) {
+    .timeline .block, .timeline .point, .timeline .post { max-width: min(640px, 50%); }
+    /* Inside a block, end where the block ends: it starts 32px (strip and gap) further in. */
+    .timeline .point.in-block { max-width: min(608px, calc(50% - 32px)); }
+  }
   .strip { width: 18px !important; background: var(--fill); }
 
   .point { padding-left: 22px; font-size: 15px; line-height: 1.35; max-width: 640px; }
   .point .mark {
     position: absolute;
-    left: 0;
+    left: 6px;
     top: 0;
     width: 10px;
     height: 10px;
     border-radius: 50%;
     background: var(--fill);
-    box-shadow: 0 0 0 2px var(--ground);
   }
+  /* The line runs from the rails and ends in the dot, which sits next to the title. */
   .point .mark::after {
     content: '';
     position: absolute;
-    left: 10px;
     top: 4px;
-    width: 8px;
     height: 2px;
     background: var(--fill);
   }
-  .point strong { font-size: 18px; margin-top: -0.3em; }
+  /* Every dot's stub runs back to the rails, or to the strip of the block it sits in. */
+  .point .mark::after, .post .mark::after { left: calc(-6px - var(--gutter)); width: calc(var(--gutter) + 11px); }
+  .point.in-block .mark::after { left: -20px; width: 25px; }
+  /* A track's start entry: a bar joins its dot to its own rail, across any rails in between. */
+  .point.start .mark::after { left: calc(-6px - var(--reach)); width: calc(var(--reach) + 11px); }
+  .point.start.reach .mark::after { left: calc(var(--rail) - var(--lane) - 6px - var(--reach)); width: calc(var(--reach) + 11px + var(--lane) - var(--rail)); }
+  .point strong { font-size: 20px; margin-top: -0.3em; }
+  .block strong { font-size: 20px; }
+  .block .summary, .point .summary { margin-top: 6px; }
+  @media (max-width: 639px) {
+    .timeline .block, .timeline .point { font-size: 14px; }
+    .timeline .block strong, .timeline .point strong { font-size: 18px; }
+  }
   .point > .label { display: block; }
   .point .video { display: block; border: 0; margin-top: 12px; width: 100%; max-width: 618px; aspect-ratio: 16 / 9; background: var(--ink); }
   @media (max-width: 639px) { .point .video { max-width: 240px; } }
   .point .dates { color: var(--muted); }
 
-  .post { right: 0; width: auto !important; padding: 18px 0; }
+  .post { right: 0; width: auto !important; padding: 18px 0 18px 22px; }
+  /* Posts get a dot like dated items, level with the date on the axis. */
+  /* A square marker, as in the key, whose line runs from the rails to the Post badge. */
+  .post .mark { position: absolute; left: 6px; top: 24px; width: 10px; height: 10px; background: var(--ink); }
+  .post .mark::after { content: ''; position: absolute; top: 4px; height: 2px; background: var(--ink); }
+  .post .meta { display: flex; align-items: center; gap: 10px; min-height: 22px; }
+  .post .badge { background: var(--ink); color: var(--ground); font-size: 12px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; padding: 0.35em 7px 0.15em; }
   .post a { display: flex; flex-direction: column; gap: 14px; height: 100%; }
   .post img { width: 100%; flex: 1; min-height: 0; object-fit: cover; display: block; }
   .post .text { display: flex; flex-direction: column; gap: 6px; max-width: 640px; }
@@ -333,5 +572,49 @@ const tag = (e: { linked?: boolean; url?: string }) => (eventHref({ slug: '', ..
   @media (min-width: 640px) {
     .post strong { font-size: 32px; }
     .post:not(.photo) strong { font-size: 36px; }
+  }
+
+  .sheet {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 20;
+    background: var(--ground);
+    border-top: 2px solid var(--ink);
+    padding: 16px 16px calc(20px + env(safe-area-inset-bottom));
+    font-size: 15px;
+    line-height: 1.35;
+  }
+  .sheet[hidden], .sheet [hidden] { display: none; }
+  @media (min-width: 640px) { .sheet { display: none; } }
+  .sheet-row { display: flex; align-items: flex-start; gap: 10px; }
+  .sheet .swatch { flex: none; width: 16px; height: 16px; margin-top: 4px; background: var(--fill); }
+  .sheet-head { flex: 1; min-width: 0; }
+  .sheet h3 { margin: 0; font-size: 18px; font-weight: 800; line-height: 1.3; }
+  .sheet .dates { color: var(--muted); }
+  .sheet .close {
+    flex: none;
+    width: 44px;
+    height: 44px;
+    margin: -12px -12px 0 0;
+    display: grid;
+    place-items: center;
+    border: 0;
+    background: none;
+    color: var(--ink);
+    cursor: pointer;
+  }
+  .sheet .summary { margin: 12px 0 0; }
+  .sheet .go {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    margin-top: 16px;
+    padding-top: 0.2em;
+    background: var(--fill);
+    color: var(--on);
+    font-weight: 800;
   }
 </style>

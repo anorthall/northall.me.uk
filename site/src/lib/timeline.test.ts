@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BREAKPOINTS, classify, dateLabel, layout, type EventInput, type PostInput } from './timeline';
+import { BREAKPOINTS, SIZES, classify, dateLabel, layout, wrap, type EventInput, type PostInput } from './timeline';
 
 const TODAY = '2026-12-09';
 const FIRST = '2018-10-01';
@@ -35,6 +35,18 @@ describe('classify', () => {
     expect(c.columns.find((x) => x.slug === 'cavesapp')?.lane).toBe(1);
   });
 
+  it('never puts anything but work in lane 0, even with no job running', () => {
+    const only = classify([ev('club', 'community', '2020-01-01', '2021-01-01'), ev('repo', 'project', '2020-06-01', undefined, true)], TODAY);
+    expect(only.columns.map((x) => [x.slug, x.lane])).toEqual([['club', 1], ['repo', 2]]);
+  });
+
+  it('gives every track but work a start entry on its start date', () => {
+    const starts = c.points.filter((p) => p.railOf);
+    expect(starts.map((p) => p.railOf).sort()).toEqual(['cavesapp', 'nss']);
+    const nss = starts.find((p) => p.railOf === 'nss')!;
+    expect(nss).toMatchObject({ slug: 'nss--start', start: '2025-04-01', dates: '1 Apr 2025 – now' });
+  });
+
   it('layers a block that overlaps an earlier one', () => {
     expect(c.blocks.find((b) => b.slug === 'trip')?.layered).toBe(false);
     expect(c.blocks.find((b) => b.slug === 'europython')?.layered).toBe(true);
@@ -48,11 +60,33 @@ describe('classify', () => {
 });
 
 describe('column tiers', () => {
-  it('steps desktop text down as a segment gets shorter', () => {
-    const g = layout('d', classify(EVENTS, TODAY), POSTS, TODAY, FIRST);
+  it.each(['t', 'd'] as const)('steps open-lane text down as a segment gets shorter at %s', (bp) => {
+    const g = layout(bp, classify(EVENTS, TODAY), POSTS, TODAY, FIRST);
     for (const s of g.columns.flatMap((col) => col.segments)) {
-      const want = s.h >= 140 ? 'full' : s.h >= 56 ? 'mid' : s.h >= 22 ? 'tiny' : 'none';
-      expect(s.tier).toBe(want);
+      const want = s.h === 0 ? 'none' : s.h >= 140 ? 'full' : s.h >= 56 ? 'mid' : 'tiny';
+      expect(s.open).toBe(want);
+    }
+  });
+
+  it.each(BREAKPOINTS)('shows a rail name only where it fits, and lane 0 open by default, at %s', (bp) => {
+    const c = classify(EVENTS, TODAY);
+    const g = layout(bp, c, POSTS, TODAY, FIRST);
+    for (const col of g.columns) {
+      const e = c.columns.find((x) => x.slug === col.slug)!;
+      const need = Math.max((e.short ?? e.title).length * SIZES[bp].labelFont, bp === 'd' ? e.dates.length * 13 : 0) * 0.58 + 48;
+      for (const s of col.segments) {
+        expect(s.rail).toBe(s.h > 0 && s.h >= need ? 'narrow' : 'none');
+        expect(s.tier).toBe(bp !== 'm' && col.lane === 0 ? s.open : s.rail);
+      }
+    }
+  });
+
+  it.each(BREAKPOINTS)('sizes lane 0 as open and the rest as rails at %s', (bp) => {
+    const z = SIZES[bp];
+    const g = layout(bp, classify(EVENTS, TODAY), POSTS, TODAY, FIRST);
+    for (const col of g.columns) {
+      expect(col.w).toBe(col.lane === 0 ? z.lane : z.rail);
+      expect(col.x).toBe(col.lane === 0 ? z.axisW + 8 : z.axisW + 8 + z.lane + z.gap + (col.lane - 1) * (z.rail + z.gap));
     }
   });
 
@@ -62,6 +96,34 @@ describe('column tiers', () => {
     const video = layout('d', classify(withVideo, TODAY), POSTS, TODAY, FIRST);
     // Text, a 16:9 player at least 400px wide and a gap, less the plain item's own height.
     expect(video.total - plain.total).toBeGreaterThanOrEqual(96 + 12 + 225 + 24 - 140);
+  });
+});
+
+describe('text height', () => {
+  it('wraps at word breaks', () => {
+    expect(wrap('', 15, 100)).toBe(0);
+    expect(wrap('short', 15, 400)).toBe(1);
+    // 15px at 0.54em is about 8px a character: 12 fit in 100px, 9 in 80px.
+    expect(wrap('Django on the Med 2026', 15, 100)).toBe(2);
+    expect(wrap('Django on the Med 2026', 15, 80)).toBe(3);
+    expect(wrap('Copenhagen', 15, 40)).toBe(3);
+  });
+
+  it('grows a dated item with a long title and summary on a narrow stream', () => {
+    const long = ev('dsf', 'community', '2026-05-25');
+    long.title = 'Became a Django Software Foundation Individual Member';
+    long.summary = 'Recognised for contributions to the Django community through organising events and volunteering.';
+    const plain = layout('m', classify([...EVENTS, ev('dsf', 'community', '2026-05-25')], TODAY), POSTS, TODAY, FIRST);
+    const grown = layout('m', classify([...EVENTS, long], TODAY), POSTS, TODAY, FIRST);
+    expect(grown.total).toBeGreaterThan(plain.total);
+  });
+
+  it('grows a block head with a long summary', () => {
+    const block = ev('med', 'conference', '2026-10-20', '2026-10-22');
+    const long = { ...block, summary: 'A long summary that will not fit on a narrow phone. '.repeat(4) };
+    const plain = layout('m', classify([...EVENTS, block], TODAY), POSTS, TODAY, FIRST);
+    const grown = layout('m', classify([...EVENTS, long], TODAY), POSTS, TODAY, FIRST);
+    expect(grown.total).toBeGreaterThan(plain.total);
   });
 });
 
@@ -80,18 +142,16 @@ describe.each(BREAKPOINTS)('layout at %s', (bp) => {
   const g = layout(bp, c, POSTS, TODAY, FIRST);
   const overlaps = (a: { y: number; h: number }, b: { y: number; h: number }) => a.y < b.y + b.h && b.y < a.y + a.h;
 
-  it('never draws a column through a post', () => {
+  it('puts posts beside the columns, not across them', () => {
     for (const post of g.posts) {
-      for (const col of g.columns) for (const s of col.segments) expect(overlaps(s, post), `${col.slug} over ${post.slug}`).toBe(false);
+      for (const col of g.columns) {
+        if (col.segments.some((s) => overlaps(s, post))) expect(post.x, `${post.slug} over ${col.slug}`).toBeGreaterThanOrEqual(col.x + col.w);
+      }
     }
   });
 
-  it('meets each post with no gap above or below', () => {
-    const work = g.columns.flatMap((col) => (c.columns.find((x) => x.slug === col.slug)?.lane === 0 ? col.segments : []));
-    for (const post of g.posts) {
-      expect(work.some((s) => Math.abs(s.y + s.h - post.y) < 0.01)).toBe(true);
-      expect(work.some((s) => Math.abs(s.y - (post.y + post.h)) < 0.01)).toBe(true);
-    }
+  it('draws each column as one unbroken segment', () => {
+    for (const col of g.columns) expect(col.segments).toHaveLength(1);
   });
 
   it('keeps dated items clear of the columns', () => {
