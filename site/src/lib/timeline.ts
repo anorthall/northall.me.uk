@@ -49,9 +49,9 @@ export interface PostInput {
  * stream is the most of the timeline's width a dated item or block may take.
  */
 export const SIZES = {
-  m: { axisW: 42, lane: 22, rail: 22, gap: 3, gutter: 10, point: 120, head: 176, post: 340, photoPost: 500, labelFont: 13, vidW: 240, width: 0, textW: 336, stream: 1 },
-  t: { axisW: 88, lane: 182, rail: 22, gap: 4, gutter: 20, point: 140, head: 140, post: 300, photoPost: 400, labelFont: 13, vidW: 618, width: 1043, textW: 584, stream: 0.5 },
-  d: { axisW: 116, lane: 182, rail: 50, gap: 4, gutter: 28, point: 140, head: 140, post: 300, photoPost: 440, labelFont: 16, vidW: 618, width: 1160, textW: 1020, stream: 0.5 },
+  m: { axisW: 42, lane: 22, rail: 22, gap: 3, gutter: 10, point: 120, post: 340, photoPost: 500, labelFont: 13, vidW: 240, width: 0, textW: 336, stream: 1 },
+  t: { axisW: 88, lane: 182, rail: 22, gap: 4, gutter: 20, point: 140, post: 300, photoPost: 400, labelFont: 13, vidW: 618, width: 1043, textW: 584, stream: 0.5 },
+  d: { axisW: 116, lane: 182, rail: 50, gap: 4, gutter: 28, point: 140, post: 300, photoPost: 440, labelFont: 16, vidW: 618, width: 1160, textW: 1020, stream: 0.5 },
 } as const;
 
 /**
@@ -307,26 +307,14 @@ export function layout(bp: Breakpoint, c: Classified, posts: PostInput[], today:
 
   // Every month with a dated item, block or post always gets its month label.
   const at = (i: number) => new Date(Date.parse(today) - i * DAY);
-  const tickOffset = new Map<number, number>();
-  const mark = (day: number, off: number) => tickOffset.set(day, Math.min(tickOffset.get(day) ?? off, off));
-  for (const p of c.points) mark(ix(p.start), 5);
-  for (const b of c.blocks) mark(end(b), 25);
-  for (const p of posts) mark(ix(p.date), 28);
+  const busy = new Set([...c.points.map((p) => ix(p.start)), ...c.blocks.map(end), ...posts.map((p) => ix(p.date))]);
   const boundaries: number[] = [];
   for (let i = 1; i < n; i++) if (at(i - 1).getUTCMonth() !== at(i).getUTCMonth()) boundaries.push(i);
-  const firstLabelled = new Map<number, number>();
-  boundaries.forEach((i, k) => {
-    const next = boundaries[k + 1] ?? n;
-    for (let e = i; e < next; e++) {
-      if (!tickOffset.has(e)) continue;
-      firstLabelled.set(i, e);
-      break;
-    }
-  });
+  // A month boundary whose month has something in it.
+  const needed = new Set(boundaries.filter((i, k) => [...busy].some((d) => d >= i && d < (boundaries[k + 1] ?? n))));
 
   const Y = [0];
   H.forEach((h, i) => Y.push(Y[i] + h));
-  const boundaryY = (i: number) => Y[i];
 
   // Tops of everything in the stream, to keep a track's foot clear of whatever starts below it.
   const tops = [
@@ -397,15 +385,15 @@ export function layout(bp: Breakpoint, c: Classified, posts: PostInput[], today:
   const ticks: Geometry['ticks'] = [];
   for (let i = 1; i < n; i++) {
     const d = at(i);
-    if (d.getUTCMonth() === 11 && d.getUTCDate() === 31) ticks.push({ key: `y${d.getUTCFullYear()}`, label: String(d.getUTCFullYear()), y: boundaryY(i), year: true });
+    if (d.getUTCMonth() === 11 && d.getUTCDate() === 31) ticks.push({ key: `y${d.getUTCFullYear()}`, label: String(d.getUTCFullYear()), y: Y[i], year: true });
   }
   // Required months first, so the optional ones keep clear of them.
   for (const required of [true, false]) {
     for (const i of boundaries) {
       const d = at(i);
-      const y = boundaryY(i);
+      const y = Y[i];
       // December's boundary already carries the year.
-      if (firstLabelled.has(i) !== required || (d.getUTCMonth() === 11 && d.getUTCDate() === 31)) continue;
+      if (needed.has(i) !== required || (d.getUTCMonth() === 11 && d.getUTCDate() === 31)) continue;
       const room = required ? y > 40 : y > 72 && ticks.every((t) => Math.abs(t.y - y) >= LABEL_SPACING);
       if (room) ticks.push({ key: `m${d.getUTCFullYear()}-${d.getUTCMonth()}`, label: MONTHS[d.getUTCMonth()], y, year: false });
     }
