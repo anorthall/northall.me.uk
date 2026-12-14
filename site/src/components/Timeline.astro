@@ -553,6 +553,8 @@ const tracks = Object.fromEntries(
   .point strong { font-size: 20px; margin-top: -0.3em; }
   .block strong { font-size: 20px; }
   .block .summary, .point .summary { margin-top: 6px; }
+  /* Phones wrap text differently at every width, so a box ends at its text, not at a fixed height. */
+  @media (max-width: 639px) { .timeline .block { height: auto; } }
   @media (max-width: 639px) {
     .timeline .block, .timeline .point { font-size: 14px; }
     .timeline .block strong, .timeline .point strong { font-size: 18px; }

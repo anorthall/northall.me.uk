@@ -49,7 +49,7 @@ export interface PostInput {
  * stream is the most of the timeline's width a dated item or block may take.
  */
 export const SIZES = {
-  m: { axisW: 50, lane: 22, rail: 22, gap: 3, gutter: 10, point: 176, head: 176, post: 340, photoPost: 500, labelFont: 13, vidW: 240, width: 0, textW: 336, stream: 1 },
+  m: { axisW: 50, lane: 22, rail: 22, gap: 3, gutter: 10, point: 120, head: 176, post: 340, photoPost: 500, labelFont: 13, vidW: 240, width: 0, textW: 336, stream: 1 },
   t: { axisW: 88, lane: 182, rail: 22, gap: 4, gutter: 20, point: 140, head: 140, post: 300, photoPost: 400, labelFont: 13, vidW: 618, width: 1043, textW: 584, stream: 0.5 },
   d: { axisW: 116, lane: 182, rail: 50, gap: 4, gutter: 28, point: 140, head: 140, post: 300, photoPost: 440, labelFont: 16, vidW: 618, width: 1160, textW: 1020, stream: 0.5 },
 } as const;
@@ -212,6 +212,9 @@ export interface Segment {
 export function layout(bp: Breakpoint, c: Classified, posts: PostInput[], today: string, first: string): Geometry {
   const z = SIZES[bp];
   const inBlock = IN_BLOCK[bp];
+  // Phones set boxes and dated items smaller: 18px titles over 14px text.
+  const tf = bp === 'm' ? 18 : TITLE;
+  const bf = bp === 'm' ? 14 : 15;
   const ix = (iso: string) => Math.round(days(iso, today));
   const n = ix(first) + 1;
   const end = (e: { end?: string }) => (e.end ? ix(e.end) : 0);
@@ -246,7 +249,7 @@ export function layout(bp: Breakpoint, c: Classified, posts: PostInput[], today:
   for (const b of c.blocks) {
     for (let i = end(b); i <= ix(b.start); i++) grow(i, BLOCK_DAY);
     const avail = Math.min(MAX_TEXT, z.textW * z.stream, z.textW - blockX(b)) - 36 - (b.layered ? 22 : 0);
-    const text = 24 + wrap(b.title, TITLE, avail, true) * TITLE * 1.3 + 19.5 * (wrap(b.dates, 15, avail, true) + wrap(b.summary, 15, avail)) + (b.summary ? SUMMARY_GAP : 0);
+    const text = 24 + wrap(b.title, tf, avail, true) * tf * 1.3 + bf * 1.3 * (wrap(b.dates, bf, avail, true) + wrap(b.summary, bf, avail)) + (b.summary ? SUMMARY_GAP : 0);
     const span = ix(b.start) - end(b);
     // A block with a dated item inside is cut to a strip above it, so its head only
     // needs to fit its own text, not the full head height.
@@ -263,13 +266,13 @@ export function layout(bp: Breakpoint, c: Classified, posts: PostInput[], today:
   for (const p of c.points) {
     // Fit the wrapped text: the title, then dates and summary at 15px.
     const avail = Math.min(MAX_TEXT, z.textW * z.stream, z.textW - pointX(p)) - POINT_PAD - (p.inBlock ? inBlock : 0);
-    const text = wrap(p.title, TITLE, avail, true) * TITLE * 1.35 + wrap(p.dates, 15, avail, true) * 20.3 + wrap(p.summary, 15, avail) * 20.3 + (p.summary ? SUMMARY_GAP : 0);
+    const text = wrap(p.title, tf, avail, true) * tf * 1.35 + (wrap(p.dates, bf, avail, true) + wrap(p.summary, bf, avail)) * bf * 1.35 + (p.summary ? SUMMARY_GAP : 0);
     if (!p.video) {
       grow(ix(p.start), Math.max(z.point, text + POINT_GAP));
       continue;
     }
     const w = z.width ? Math.min(z.vidW, z.width * z.stream - POINT_PAD - (p.inBlock ? inBlock : 0), z.width - pointX(p) - POINT_PAD) : z.vidW;
-    const foot = (bp === 'm' ? z.point : Math.max(POINT_TEXT[bp], text)) + 12 + Math.round((w * 9) / 16);
+    const foot = Math.max(POINT_TEXT[bp], text) + 12 + Math.round((w * 9) / 16);
     videoFoot.set(p.slug, foot);
     // Inside a block the strip ends at the player; elsewhere leave the usual gap.
     grow(ix(p.start), foot + (p.inBlock ? 12 : POINT_GAP));
@@ -364,7 +367,9 @@ export function layout(bp: Breakpoint, c: Classified, posts: PostInput[], today:
       // Narrow to a strip above the first dated item inside, so the item sits beside it.
       const last = Math.max(...inside);
       const cut = Y[last] - 14 - y;
-      strip = { y: y + cut - 4, h: h - cut + 4 };
+      // On phones a box shrinks to its text, so its strip starts at the box's top, behind it.
+      const top = bp === 'm' && !b.layered ? y : y + cut - 4;
+      strip = { y: top, h: y + h - top };
       // If that item ends in a video, the strip stops at the item's top: the item draws the
       // rest itself, down to the player's foot, so it ends exactly there at any width.
       const foot = insidePoints.filter((p) => ix(p.start) === last).map((p) => videoFoot.get(p.slug) ?? 0);
