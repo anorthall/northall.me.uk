@@ -51,7 +51,7 @@ export interface PostInput {
 export const SIZES = {
   m: { axisW: 60, lane: 22, rail: 22, gap: 3, gutter: 10, point: 176, head: 176, post: 340, photoPost: 500, labelFont: 13, vidW: 240, width: 0, textW: 336, stream: 1 },
   t: { axisW: 88, lane: 182, rail: 22, gap: 4, gutter: 20, point: 140, head: 140, post: 300, photoPost: 400, labelFont: 13, vidW: 618, width: 1043, textW: 584, stream: 0.5 },
-  d: { axisW: 116, lane: 182, rail: 42, gap: 4, gutter: 28, point: 140, head: 140, post: 300, photoPost: 440, labelFont: 16, vidW: 618, width: 1160, textW: 1020, stream: 0.5 },
+  d: { axisW: 116, lane: 182, rail: 50, gap: 4, gutter: 28, point: 140, head: 140, post: 300, photoPost: 440, labelFont: 16, vidW: 618, width: 1160, textW: 1020, stream: 0.5 },
 } as const;
 
 /**
