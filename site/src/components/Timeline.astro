@@ -413,9 +413,9 @@ const tracks = Object.fromEntries(
     padding: 0.45em 8px 0.25em;
     margin-top: 24px;
   }
-  /* Phones: month over year, so it fits the 60px axis. */
+  /* Phones: month over year, so it fits the 50px axis. */
   @media (max-width: 639px) {
-    .readout > span { font-size: 13px; }
+    .readout > span { font-size: 13px; padding-inline: 6px; }
     .readout > span > span { display: block; }
   }
 
@@ -424,7 +424,7 @@ const tracks = Object.fromEntries(
   .tick { left: 0; font-size: 13px; color: var(--muted); display: none; transform: translateY(calc(-50% + 0.12em)); }
   /* Month and year labels carry a divider running from the label to the edge of the axis,
      level with the label's middle (the li sits 0.12em low, so the line moves back up). */
-  .tick { align-items: center; gap: 10px; width: 48px; }
+  .tick { align-items: center; gap: 8px; width: 40px; }
   .tick.month::after { content: ''; flex: 1; height: 1px; background: var(--rule); }
   @media (min-width: 640px) { .tick { width: 76px; } }
   @media (min-width: 1100px) { .tick { width: 104px; } }
