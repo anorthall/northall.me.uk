@@ -1,7 +1,7 @@
 import type { APIRoute } from 'astro';
 import { escape, feedItems } from '../../lib/feed';
 
-// RSS 2.0 alongside the Atom feed, for readers that prefer it. Posts and timeline events.
+// RSS 2.0 alongside the Atom feed, for readers that prefer it. Blog posts only.
 const rfc822 = (date: string) => new Date(`${date}T00:00:00Z`).toUTCString();
 
 export const GET: APIRoute = async ({ site }) => {
@@ -12,9 +12,8 @@ export const GET: APIRoute = async ({ site }) => {
       (i) => `    <item>
       <title>${escape(i.title)}</title>
       <link>${escape(i.link)}</link>
-      <guid isPermaLink="false">${escape(i.id)}</guid>
+      <guid>${escape(i.link)}</guid>
       <pubDate>${rfc822(i.date)}</pubDate>
-      <category>${escape(i.category)}</category>
       <description>${escape(i.summary)}</description>
     </item>`,
     )
@@ -24,7 +23,7 @@ export const GET: APIRoute = async ({ site }) => {
   <channel>
     <title>Andrew Northall</title>
     <link>${base}/</link>
-    <description>Posts and timeline events from Andrew Northall.</description>
+    <description>Blog posts from Andrew Northall.</description>
     <language>en-gb</language>
     <atom:link href="${base}/feeds/all.rss.xml" rel="self" type="application/rss+xml"/>
     <lastBuildDate>${rfc822(items[0]?.date ?? '2022-01-01')}</lastBuildDate>

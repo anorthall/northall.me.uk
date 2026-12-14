@@ -1,7 +1,7 @@
 import type { APIRoute } from 'astro';
 import { escape, feedItems } from '../../lib/feed';
 
-// Same URL as the Pelican feed, so existing subscribers keep working. Posts and timeline events.
+// Same URL as the Pelican feed, so existing subscribers keep working. Blog posts only.
 export const GET: APIRoute = async ({ site }) => {
   const base = site!.toString().replace(/\/$/, '');
   const items = await feedItems(base);
@@ -10,10 +10,9 @@ export const GET: APIRoute = async ({ site }) => {
       (i) => `  <entry>
     <title>${escape(i.title)}</title>
     <link href="${escape(i.link)}" rel="alternate"/>
-    <id>${escape(i.id)}</id>
+    <id>${escape(i.link)}</id>
     <published>${i.date}T00:00:00Z</published>
     <updated>${i.date}T00:00:00Z</updated>
-    <category term="${escape(i.category)}"/>
     <summary>${escape(i.summary)}</summary>
   </entry>`,
     )
