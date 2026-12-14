@@ -36,6 +36,12 @@ const runs = Object.fromEntries(BREAKPOINTS.map((bp) => [bp, geo[bp].runs]));
 const eventHref = (e: { slug: string; railOf?: string; linked?: boolean; url?: string }) => (e.linked ? `/events/${e.railOf ?? e.slug}/` : e.url);
 const tag = (e: { linked?: boolean; url?: string }) => (eventHref({ slug: '', ...e }) ? 'a' : 'div');
 /** A website as its bare host: "caves.org". */
+const FILL: Record<string, string> = { work: 'work', conference: 'trip', trip: 'trip', project: 'project', community: 'community' };
+/** The colour of the block a dated item sits inside, for the strip it carries down. */
+const hostFill = (p: { inBlock?: string }) => {
+  const b = c.blocks.find((x) => x.slug === p.inBlock);
+  return b ? `--host: var(--${FILL[b.kind]});` : '';
+};
 const host = (url?: string) => (url ? new URL(url).hostname.replace(/^www\./, '') : undefined);
 const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const tracks = Object.fromEntries(
@@ -132,9 +138,9 @@ const tracks = Object.fromEntries(
       const Tag = tag(p);
       return (
       <div
-        class:list={['point', `kind-${p.kind}`, { start: p.railOf, 'in-block': p.inBlock }]}
+        class:list={['point', `kind-${p.kind}`, { start: p.railOf, 'in-block': p.inBlock, 'has-video': p.video }]}
         data-lane={c.columns.find((col) => col.slug === p.railOf)?.lane}
-        style={box((g) => byKey(g.points, p.slug)) + vars('reach', (g) => byKey(g.points, p.slug)?.reach)}
+        style={box((g) => byKey(g.points, p.slug)) + vars('reach', (g) => byKey(g.points, p.slug)?.reach) + hostFill(p)}
       >
         <Tag class="label" href={eventHref(p)}>
           <span class="mark" aria-hidden="true" />
@@ -553,7 +559,11 @@ const tracks = Object.fromEntries(
   }
   .point > .label { display: block; }
   .point .video { display: block; border: 0; margin-top: 12px; width: 100%; max-width: 618px; aspect-ratio: 16 / 9; background: var(--ink); }
-  @media (max-width: 639px) { .point .video { max-width: 240px; } }
+  /* Phones: the player runs the full width of the item, past the text's indent. */
+  @media (max-width: 639px) { .point .video { width: calc(100% + 22px); max-width: none; margin-left: -22px; } }
+  /* A video item inside a block carries the block's strip down to the player's foot. */
+  .point.in-block.has-video::before { content: ''; position: absolute; top: 0; bottom: 0; left: -32px; width: 18px; background: var(--host); }
+  @media (max-width: 639px) { .point.in-block.has-video::before { left: -22px; } }
   .point .dates { color: var(--muted); }
 
   .post { right: 0; width: auto !important; padding: 18px 0 18px 22px; }

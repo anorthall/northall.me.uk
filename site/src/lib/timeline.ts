@@ -365,9 +365,10 @@ export function layout(bp: Breakpoint, c: Classified, posts: PostInput[], today:
       const last = Math.max(...inside);
       const cut = Y[last] - 14 - y;
       strip = { y: y + cut - 4, h: h - cut + 4 };
-      // If that item ends in a video, the strip stops at the player's foot.
+      // If that item ends in a video, the strip stops at the item's top: the item draws the
+      // rest itself, down to the player's foot, so it ends exactly there at any width.
       const foot = insidePoints.filter((p) => ix(p.start) === last).map((p) => videoFoot.get(p.slug) ?? 0);
-      if (Math.max(...foot) > 0) strip.h = Y[last] + Math.max(...foot) - strip.y;
+      if (Math.max(...foot) > 0) strip.h = Y[last] + 1 - strip.y;
       h = cut;
     }
     return { slug: b.slug, x: blockX(b), y, h, strip };
